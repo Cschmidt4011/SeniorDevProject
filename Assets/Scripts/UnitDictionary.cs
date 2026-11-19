@@ -1,0 +1,73 @@
+using System.Collections.Generic;
+using System.Numerics;
+using Unity.VisualScripting;
+using UnityEngine;
+
+/// <summary>
+/// This class acts seperately from the to prevent clutter and to streamline Unit Manipulation. It heavily uitilizes the GridData class as the tiles dictionary must be updated to ensure synced positions and previews. 
+/// It holds a dictionary storing the units and handles the assignment of Ids.
+/// </summary>
+public class UnitDictionary
+{
+    private readonly GridData grid;
+    private readonly Dictionary<int, Unit> units = new Dictionary<int, Unit>();
+    private int nextID = 1;
+
+    public UnitDictionary(GridData grid)
+    {
+        this.grid = grid;
+    }
+
+    //Essential function, Assigns the tiles ID at the same time, If they aren't in sync. The units wont move in the same fashion.
+    //Can see it works in two parts.
+    public void AddUnit(Unit unit)
+    {
+        //Unit Assignment
+        unit.AssignId(nextID);
+        units.Add(nextID, unit);
+        nextID++;
+
+        //Tile Assignment
+        var tile = grid.Get(unit.Position);
+        tile.occupantID = unit.Id;
+        grid.Set(unit.Position, tile);
+        
+    }
+
+    public Unit GetUnit(int id) => units[id];
+
+    public bool MoveUnit(int id, Vector2Int destination)
+    {
+        if(!units.TryGetValue(id, out Unit unit)) return false;
+        if (!grid.CanEnter(destination)) return false;
+
+        //Tile management is very important here, Otherwise they wont be able to control the unit at the new position as the tile will be attached to an old position.
+        //Since a Tile is never actually changed for the most part other than initalization, you must set their occupantID's manually by grabbing the tile at the location.
+        var oldTile = grid.Get(unit.Position);
+        oldTile.occupantID = 0;
+        grid.Set(unit.Position, oldTile);
+        
+        var destTile = grid.Get(destination);
+        destTile.occupantID = id;
+        grid.Set(destination, destTile);
+
+        unit.Position = destination;
+        return true;
+    }
+
+    public void RemoveUnit(int id)
+    {
+        if(!units.TryGetValue(id, out Unit unit)) return;
+
+        //unit.Position is just for referencing the X and Y so we can access the tile at that position.
+        var tile = grid.Get(unit.Position);
+        tile.occupantID = 0;
+        grid.Set(unit.Position, tile);
+
+
+        units.Remove(id);
+        
+    }
+
+    
+}

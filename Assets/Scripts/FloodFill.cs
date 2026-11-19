@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// Intended to 
+/// </summary>
 public class FloodFill
 {
 
@@ -11,6 +14,12 @@ public class FloodFill
         this.grid = grid;
     }
     
+    /// <summary>
+    /// Returns a Dictionary<Vector2Int, int> with any tiles that can be moved to within the movement range provided.
+    /// </summary>
+    /// <param name="start"></param>
+    /// <param name="moveRange"></param>
+    /// <returns></returns>
     public Dictionary<Vector2Int, int> GetReachable(Vector2Int start, int moveRange)
     {
         var dist = new Dictionary<Vector2Int, int> { [start] = 0 };
@@ -20,7 +29,8 @@ public class FloodFill
         while (queue.Count > 0)
         {
             var cur = queue.Dequeue();
-            if (dist[cur] == moveRange) continue;   // don't expand past the limit
+            //If we exceed the moverange nothing will be queued.
+            if (dist[cur] >= moveRange) continue;
 
             foreach (var next in grid.Neighbors(cur))
             {

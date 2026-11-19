@@ -1,5 +1,9 @@
 using System.Collections.Generic;
+using JetBrains.Annotations;
+using NUnit.Framework;
+using Unity.VisualScripting;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -10,19 +14,23 @@ public class NewMonoBehaviourScript : MonoBehaviour
     private GridData grid;
 
     public FloodFill floodFill;
+    public UnitDictionary units;
     public float gridSize = 1f;
     public int gridWidth = 8;
     public int gridHeight = 8;
     public LayerMask groundMask = ~0;
+    public GameObject groundPrefab;
+    public GameObject wallPrefab;
+    public GameObject playerPrefab;
+    public GameObject enemyPrefab;
 
-
-
-
+    private Unit selectedUnit;
+    public GameObject Highlights;
+    GameObject[,] highlightObjects;
+    public Transform highlightRoot;
+    private Dictionary<int, GameObject> UnitsSpawned = new Dictionary<int, GameObject>();
     private Dictionary<Vector2Int, int> reachable = new Dictionary<Vector2Int, int>();
-
-
-
-    private Vector2Int hoveredCell;
+    private Vector2Int hoveredTile;
     private bool hasValidHover;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -30,43 +38,144 @@ public class NewMonoBehaviourScript : MonoBehaviour
     {
         grid = new GridData(gridWidth, gridHeight);
         floodFill = new FloodFill(grid);
+        units = new UnitDictionary(grid);
 
         // test wall: expect 22 reachable from (3,3) with range 3
         grid.Set(new Vector2Int(4, 3), new Tile { terrain = Terrain.Blocked });
+
+        BuildLevel();
+        HighlightFoundations();
 
     }
 
     // Update is called once per frame
     void Update()
     {
-
         CheckPosition();
+        
 
         if (hasValidHover && Mouse.current.leftButton.wasPressedThisFrame)
         {
-            reachable = floodFill.GetReachable(hoveredCell, 3);
+            Debug.Log($"clicked {hoveredTile}, selected at {(selectedUnit != null ? selectedUnit.Position.ToString() : "none")}, reachable {reachable.Count}");
+            int occupant = grid.Get(hoveredTile).occupantID;
+            Debug.Log(occupant);
+
+            //If we have a Unit already selected and it matches the last click again, deselect the unit.
+            if(selectedUnit != null && occupant == selectedUnit.Id)
+            {
+                Debug.Log("Prev on Unit");
+                Deselect();
+                return;
+            }
+            //Validates that the reachable dictionary (Set every update by a click on a non empty tile) has the tile we are looking at. If it does it is a valid move.
+            //Another check to check the tag on whether it is an Ally or Enemy will be added here.
+            if(selectedUnit != null && reachable.ContainsKey(hoveredTile))
+            {
+                Debug.Log("MOOOOOVE");
+                if(units.MoveUnit(selectedUnit.Id, hoveredTile))
+                {
+                    UnitsSpawned[selectedUnit.Id].transform.position = CellToWorld(hoveredTile);
+                }
+                Deselect();
+                return;
+            }
+            if(occupant != 0)
+            {
+                Debug.Log("Building");
+                selectedUnit = units.GetUnit(occupant);
+                ClearHighlights();
+                reachable = floodFill.GetReachable(selectedUnit.Position, selectedUnit.MoveRange);
+                foreach(var reach in reachable)
+                {
+                    highlightObjects[reach.Key.x, reach.Key.y].SetActive(true);
+                }
+                return;
+            }
+
+            Deselect();
         }
         
     }
 
-    //Some function to convert Vector3 to Vector2Ints...
+    /// <summary>
+    /// Handles the spawning of units at designated positions and rotations. Since both the GridData and the UnitDictionary needs to be in sync, it is easier to just instantiate them in the code rather than having them already prepared in the level.
+    /// </summary>
+    void BuildLevel()
+    {
+        // terrain
+        grid.Set(new Vector2Int(4, 3), new Tile { terrain = Terrain.Wall });
+        Instantiate(wallPrefab, CellToWorld(new Vector2Int(4, 3)), Quaternion.identity);
+
+        // units
+        var player = new Unit(new Vector2Int(2, 2), 3, 3, false);
+
+        //AddUnit must be called before instantiating anything so that the GridData tile array also recieves the information.
+        units.AddUnit(player);
+        UnitsSpawned[player.Id] = Instantiate(playerPrefab, CellToWorld(player.Position), Quaternion.identity);
+    }
+
+    /// <summary>
+    /// By laying down 1x1 planes over each tile, We start them as Inactive, we can just set each individual tile active at any time for the player to see potential moves.
+    /// </summary>
+    void HighlightFoundations()
+    {
+        highlightObjects = new GameObject[gridWidth, gridHeight];
+        highlightRoot = new GameObject("HighlightRoot").transform;
+
+        for(int x = 0; x < gridWidth; x++)
+        {
+            for(int y = 0; y < gridHeight; y++)
+            {
+                highlightObjects[x,y] = Instantiate(Highlights, 
+                CellToWorld(new Vector2Int(x, y)) + Vector3.up * 0.02f, 
+                    Quaternion.identity, 
+                    highlightRoot);
+
+                highlightObjects[x,y].SetActive(false);
+            }
+        }
+        
+    }
+
+    void ClearHighlights()
+    {
+        for(int x = 0; x < gridWidth; x++)
+        {
+            for(int y = 0; y < gridHeight; y++)
+            {
+                highlightObjects[x, y].SetActive(false);
+            }
+        }
+    }
+    
+    void Deselect()
+    {
+        selectedUnit = null;
+        reachable.Clear();
+        ClearHighlights();
+    }
+
+
     Vector2Int WorldToCell(Vector3 p) =>
         new Vector2Int(Mathf.RoundToInt(p.x / gridSize), Mathf.RoundToInt(p.z / gridSize));
 
     Vector3 CellToWorld(Vector2Int c) =>
         new Vector3(c.x * gridSize, 0f, c.y * gridSize);
 
+    
     void CheckPosition()
     {
+        //Likely will have to be updatedf to include a check for if the raycast is pointing towards an object rather than just the position
         Ray ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
         
         hasValidHover = false;
         if (!Physics.Raycast(ray, out RaycastHit hit, 1000f, groundMask)) return;
 
+
         Vector2Int cell = WorldToCell(hit.point);
         if (!grid.InBounds(cell)) return;
 
-        hoveredCell = cell;
+        hoveredTile = cell;
         hasValidHover = true;
 
     }
