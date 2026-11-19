@@ -537,6 +537,8 @@ MonoBehaviour:
   wallPrefab: {fileID: 1905811630157859894, guid: ac184a0d88ee2994d967a38ef51be98c, type: 3}
   playerPrefab: {fileID: 1912266994518691722, guid: 58154a7a4782fd5488d0707f0c8a3184, type: 3}
   enemyPrefab: {fileID: 8465420873841499268, guid: ff971287a06182249a05cffdef006cc3, type: 3}
+  moveColor: {fileID: 2100000, guid: 88d7c35caf5a81b44b2568268cbace0a, type: 2}
+  enemyColor: {fileID: 2100000, guid: d49d72c71e3830a4da2a135b8dda8db6, type: 2}
   Highlights: {fileID: 4374902486507331819, guid: 85b19086862516241bf5d5d83e29c282, type: 3}
   highlightRoot: {fileID: 0}
 --- !u!4 &1618018699

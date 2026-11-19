@@ -24,6 +24,9 @@ public class NewMonoBehaviourScript : MonoBehaviour
     public GameObject playerPrefab;
     public GameObject enemyPrefab;
 
+    public Material moveColor;
+    public Material enemyColor;
+
     private Unit selectedUnit;
     public GameObject Highlights;
     GameObject[,] highlightObjects;
@@ -87,7 +90,17 @@ public class NewMonoBehaviourScript : MonoBehaviour
                 reachable = floodFill.GetReachable(selectedUnit.Position, selectedUnit.MoveRange);
                 foreach(var reach in reachable)
                 {
-                    highlightObjects[reach.Key.x, reach.Key.y].SetActive(true);
+                    var highlightedTile = highlightObjects[reach.Key.x, reach.Key.y];
+                    int id = grid.Get(WorldToCell(highlightedTile.transform.position)).occupantID;
+                    Debug.Log(id);
+                    if(id != 0 && units.GetUnit(id).IsEnemy)
+                    {
+                        Debug.Log("Material Change");
+                        Renderer highlightMaterial = highlightedTile.GetComponent<Renderer>();
+                        highlightMaterial.sharedMaterial = enemyColor;
+                    }
+                    
+                    highlightedTile.SetActive(true);
                 }
                 return;
             }
@@ -112,6 +125,10 @@ public class NewMonoBehaviourScript : MonoBehaviour
         //AddUnit must be called before instantiating anything so that the GridData tile array also recieves the information.
         units.AddUnit(player);
         UnitsSpawned[player.Id] = Instantiate(playerPrefab, CellToWorld(player.Position), Quaternion.identity);
+
+        var enemy = new Unit(new Vector2Int(2, 3), 3, 3, false);
+        units.AddUnit(enemy);
+        UnitsSpawned[enemy.Id] = Instantiate(enemyPrefab, CellToWorld(enemy.Position), Quaternion.identity);
     }
 
     /// <summary>
@@ -137,12 +154,15 @@ public class NewMonoBehaviourScript : MonoBehaviour
         
     }
 
+
     void ClearHighlights()
     {
         for(int x = 0; x < gridWidth; x++)
         {
             for(int y = 0; y < gridHeight; y++)
             {
+                Renderer highlightMaterial = highlightObjects[x,y].GetComponent<Renderer>();
+                highlightMaterial.sharedMaterial = moveColor;
                 highlightObjects[x, y].SetActive(false);
             }
         }
