@@ -11,6 +11,10 @@ public class Unit
     public readonly bool IsEnemy;
     public int MaxHealth, Id;
 
+    public bool MoveComplete = false;
+
+    public bool AttackComplete = false;
+
     private int health;
     public int Health
     {
@@ -31,5 +35,9 @@ public class Unit
 
     // Only the UnitDict should assign IDs, so it gets a dedicated method
     public void AssignId(int id) => Id = id;
+
+    public void CompleteMove(bool move) => MoveComplete = move;
+
+    public void CompleteAttack(bool attack) => AttackComplete = attack;
 }
 

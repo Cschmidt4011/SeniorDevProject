@@ -4,17 +4,22 @@ using NUnit.Framework;
 using Unity.VisualScripting;
 using UnityEditor;
 using UnityEditor.UIElements;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class NewMonoBehaviourScript : MonoBehaviour
+public class NewMonoBehaviourScript : MonoBehaviour 
 {
     public GameObject objectToPlace;
 
     private GridData grid;
-
     public FloodFill floodFill;
     public UnitDictionary units;
+    public TurnController turnController;
+
+    [SerializeField] private TMP_Text TurnDisplay;
+
+
     public float gridSize = 1f;
     public int gridWidth = 8;
     public int gridHeight = 8;
@@ -42,6 +47,7 @@ public class NewMonoBehaviourScript : MonoBehaviour
         grid = new GridData(gridWidth, gridHeight);
         floodFill = new FloodFill(grid);
         units = new UnitDictionary(grid);
+        turnController = new TurnController();
 
         // test wall: expect 22 reachable from (3,3) with range 3
         grid.Set(new Vector2Int(4, 3), new Tile { terrain = Terrain.Blocked });
@@ -54,8 +60,12 @@ public class NewMonoBehaviourScript : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+
+        TurnDisplay.text = "Turn: " + turnController.TurnNumber;
         CheckPosition();
         
+        if(!turnController.IsPlayerTurn) return;
+
 
         if (hasValidHover && Mouse.current.leftButton.wasPressedThisFrame)
         {
@@ -74,10 +84,18 @@ public class NewMonoBehaviourScript : MonoBehaviour
             //Another check to check the tag on whether it is an Ally or Enemy will be added here.
             if(selectedUnit != null && reachable.ContainsKey(hoveredTile))
             {
-                Debug.Log("MOOOOOVE");
-                if(units.MoveUnit(selectedUnit.Id, hoveredTile))
+                if(selectedUnit.IsEnemy)
                 {
+                    return;
+                }
+
+                Debug.Log("MOOOOOVE");
+                if(!units.GetUnit(selectedUnit.Id).MoveComplete && units.MoveUnit(selectedUnit.Id, hoveredTile))
+                {
+                    Debug.Log("Moved");
                     UnitsSpawned[selectedUnit.Id].transform.position = CellToWorld(hoveredTile);
+                    
+
                 }
                 Deselect();
                 return;
@@ -110,6 +128,20 @@ public class NewMonoBehaviourScript : MonoBehaviour
         
     }
 
+    void EndPlayerTurn()
+    {
+        Deselect();            // clear selection and highlights
+        turnController.EndPlayerTurn();
+        RunEnemyTurn();        // for now, runs instantly
+        turnController.EndEnemyTurn();
+    }
+
+    void RunEnemyTurn()
+    {
+        Deselect();
+        turnController.EndEnemyTurn();
+    }
+
     /// <summary>
     /// Handles the spawning of units at designated positions and rotations. Since both the GridData and the UnitDictionary needs to be in sync, it is easier to just instantiate them in the code rather than having them already prepared in the level.
     /// </summary>
@@ -126,7 +158,7 @@ public class NewMonoBehaviourScript : MonoBehaviour
         units.AddUnit(player);
         UnitsSpawned[player.Id] = Instantiate(playerPrefab, CellToWorld(player.Position), Quaternion.identity);
 
-        var enemy = new Unit(new Vector2Int(2, 3), 3, 3, false);
+        var enemy = new Unit(new Vector2Int(2, 3), 3, 3, true);
         units.AddUnit(enemy);
         UnitsSpawned[enemy.Id] = Instantiate(enemyPrefab, CellToWorld(enemy.Position), Quaternion.identity);
     }
@@ -200,7 +232,7 @@ public class NewMonoBehaviourScript : MonoBehaviour
 
     }
 
-        void OnDrawGizmos()
+    void OnDrawGizmos()
     {
         // grid outlines (visible even before pressing Play)
         for (int x = 0; x < gridWidth; x++)

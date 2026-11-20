@@ -52,6 +52,7 @@ public class UnitDictionary
         grid.Set(destination, destTile);
 
         unit.Position = destination;
+        unit.MoveComplete = true;
         return true;
     }
 
