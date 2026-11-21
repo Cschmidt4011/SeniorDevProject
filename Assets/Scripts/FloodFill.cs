@@ -20,7 +20,7 @@ public class FloodFill
     /// <param name="start"></param>
     /// <param name="moveRange"></param>
     /// <returns></returns>
-    public Dictionary<Vector2Int, int> GetReachable(Vector2Int start, int moveRange)
+    public Dictionary<Vector2Int, int> GetReachable(Vector2Int start, int moveRange, int AttackRange)
     {
         var dist = new Dictionary<Vector2Int, int> { [start] = 0 };
         var queue = new Queue<Vector2Int>();
@@ -42,6 +42,7 @@ public class FloodFill
         }
         return dist;   // every tile you can reach, with its step count
     }
+
 
     private bool CanWalk(Vector2Int cell)
     {

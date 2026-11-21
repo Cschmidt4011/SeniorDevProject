@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using Mono.Cecil.Cil;
 using Unity.IO.LowLevel.Unsafe;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class Unit
 {
     public readonly int  MoveRange;
+    public readonly int AttackRange;
+    public readonly int Damage;
     public Vector2Int Position;
     public readonly bool IsEnemy;
     public int MaxHealth, Id;
@@ -24,13 +28,24 @@ public class Unit
 
     public bool IsDead => health <= 0;
 
-    public Unit(Vector2Int position, int moveRange, int maxHealth, bool isEnemy)
+    public Unit(Vector2Int position, int moveRange, int attackRange, int damage, int maxHealth, bool isEnemy)
     {
         Position = position;
         MoveRange = moveRange;
+        AttackRange = attackRange;
         MaxHealth = maxHealth;
         Health = maxHealth;
         IsEnemy = isEnemy;
+        Damage = damage;
+    }
+
+    public Unit Clone()
+    {
+        var clone = new Unit(Position, MoveRange, AttackRange, Damage, MaxHealth, IsEnemy);
+        clone.AssignId(Id);
+        clone.health = health;
+        return clone;
+
     }
 
     // Only the UnitDict should assign IDs, so it gets a dedicated method

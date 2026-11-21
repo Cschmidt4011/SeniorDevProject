@@ -8,14 +8,18 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class NewMonoBehaviourScript : MonoBehaviour 
+public class GridController : MonoBehaviour 
 {
     public GameObject objectToPlace;
 
     private GridData grid;
+    private GridData gridClone;
     public FloodFill floodFill;
     public UnitDictionary units;
+    private UnitDictionary UnitClone;
     public TurnController turnController;
+
+
 
     [SerializeField] private TMP_Text TurnDisplay;
 
@@ -41,6 +45,8 @@ public class NewMonoBehaviourScript : MonoBehaviour
     private Vector2Int hoveredTile;
     private bool hasValidHover;
 
+    private bool SnapShotTaken;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -65,6 +71,11 @@ public class NewMonoBehaviourScript : MonoBehaviour
         CheckPosition();
         
         if(!turnController.IsPlayerTurn) return;
+        if(!SnapShotTaken)
+        {
+            TakeSnapShot();
+            SnapShotTaken = true;
+        }
 
 
         if (hasValidHover && Mouse.current.leftButton.wasPressedThisFrame)
@@ -72,7 +83,7 @@ public class NewMonoBehaviourScript : MonoBehaviour
             Debug.Log($"clicked {hoveredTile}, selected at {(selectedUnit != null ? selectedUnit.Position.ToString() : "none")}, reachable {reachable.Count}");
             int occupant = grid.Get(hoveredTile).occupantID;
             Debug.Log(occupant);
-
+           
             //If we have a Unit already selected and it matches the last click again, deselect the unit.
             if(selectedUnit != null && occupant == selectedUnit.Id)
             {
@@ -80,6 +91,33 @@ public class NewMonoBehaviourScript : MonoBehaviour
                 Deselect();
                 return;
             }
+
+
+            //Check if can Attack Enemy
+            if(occupant != 0 && units.GetUnit(occupant).IsEnemy)
+            {
+                if(!selectedUnit.AttackComplete)
+                {
+                    int dist = Mathf.Abs(hoveredTile.x - selectedUnit.Position.x) 
+                             + Mathf.Abs(hoveredTile.y - selectedUnit.Position.y);
+
+                    if (dist <= selectedUnit.AttackRange)
+                    {
+                        Debug.Log("Hit");
+                        units.AttackUnit(selectedUnit.Id, occupant);
+                        selectedUnit.CompleteAttack(true);
+
+                    }
+
+                    Deselect();
+                    return;
+                }
+            
+
+                    
+
+            }
+
             //Validates that the reachable dictionary (Set every update by a click on a non empty tile) has the tile we are looking at. If it does it is a valid move.
             //Another check to check the tag on whether it is an Ally or Enemy will be added here.
             if(selectedUnit != null && reachable.ContainsKey(hoveredTile))
@@ -88,15 +126,21 @@ public class NewMonoBehaviourScript : MonoBehaviour
                 {
                     return;
                 }
-
                 Debug.Log("MOOOOOVE");
                 if(!units.GetUnit(selectedUnit.Id).MoveComplete && units.MoveUnit(selectedUnit.Id, hoveredTile))
                 {
                     Debug.Log("Moved");
                     UnitsSpawned[selectedUnit.Id].transform.position = CellToWorld(hoveredTile);
-                    
 
                 }
+                if(occupant == 0)
+                {
+                    Deselect();
+                    return;
+                }
+
+
+
                 Deselect();
                 return;
             }
@@ -105,21 +149,8 @@ public class NewMonoBehaviourScript : MonoBehaviour
                 Debug.Log("Building");
                 selectedUnit = units.GetUnit(occupant);
                 ClearHighlights();
-                reachable = floodFill.GetReachable(selectedUnit.Position, selectedUnit.MoveRange);
-                foreach(var reach in reachable)
-                {
-                    var highlightedTile = highlightObjects[reach.Key.x, reach.Key.y];
-                    int id = grid.Get(WorldToCell(highlightedTile.transform.position)).occupantID;
-                    Debug.Log(id);
-                    if(id != 0 && units.GetUnit(id).IsEnemy)
-                    {
-                        Debug.Log("Material Change");
-                        Renderer highlightMaterial = highlightedTile.GetComponent<Renderer>();
-                        highlightMaterial.sharedMaterial = enemyColor;
-                    }
-                    
-                    highlightedTile.SetActive(true);
-                }
+                reachable = floodFill.GetReachable(selectedUnit.Position, selectedUnit.MoveRange, selectedUnit.AttackRange);
+                BuildHighlightReach(reachable);
                 return;
             }
 
@@ -127,6 +158,30 @@ public class NewMonoBehaviourScript : MonoBehaviour
         }
         
     }
+
+    void TakeSnapShot()
+    {
+        gridClone = grid.Clone();
+        UnitClone = units.Clone();
+    }
+
+    public void ResetTurn()
+    {
+        grid.CopyBack(gridClone);
+        units.CopyBack(UnitClone);
+        Deselect();
+
+        foreach(Unit u in units.GetAll)
+        {
+            var obj = UnitsSpawned[u.Id];
+            //When units Die, we will deactivate them since we may have to recall their data...
+            obj.SetActive(true);
+            obj.transform.position = CellToWorld(u.Position);
+        }
+        Debug.Log("Reseting");
+        SnapShotTaken = false;
+
+    } 
 
     void EndPlayerTurn()
     {
@@ -140,6 +195,7 @@ public class NewMonoBehaviourScript : MonoBehaviour
     {
         Deselect();
         turnController.EndEnemyTurn();
+        SnapShotTaken = false;
     }
 
     /// <summary>
@@ -152,13 +208,13 @@ public class NewMonoBehaviourScript : MonoBehaviour
         Instantiate(wallPrefab, CellToWorld(new Vector2Int(4, 3)), Quaternion.identity);
 
         // units
-        var player = new Unit(new Vector2Int(2, 2), 3, 3, false);
+        var player = new Unit(new Vector2Int(2, 2), 3, 1, 1, 3, false);
 
         //AddUnit must be called before instantiating anything so that the GridData tile array also recieves the information.
         units.AddUnit(player);
         UnitsSpawned[player.Id] = Instantiate(playerPrefab, CellToWorld(player.Position), Quaternion.identity);
 
-        var enemy = new Unit(new Vector2Int(2, 3), 3, 3, true);
+        var enemy = new Unit(new Vector2Int(2, 3), 3, 1, 1, 3, true);
         units.AddUnit(enemy);
         UnitsSpawned[enemy.Id] = Instantiate(enemyPrefab, CellToWorld(enemy.Position), Quaternion.identity);
     }
@@ -184,6 +240,31 @@ public class NewMonoBehaviourScript : MonoBehaviour
             }
         }
         
+    }
+
+    
+    void BuildHighlightReach(Dictionary<Vector2Int, int> reachable)
+    {
+        foreach(var reach in reachable)
+        {
+            var highlightedTile = highlightObjects[reach.Key.x, reach.Key.y];
+            int id = grid.Get(WorldToCell(highlightedTile.transform.position)).occupantID;
+            Debug.Log(id);
+            if(id != 0 && units.GetUnit(id).IsEnemy)
+            {
+                Debug.Log("Material Change");
+                Renderer highlightMaterial = highlightedTile.GetComponent<Renderer>();
+                highlightMaterial.sharedMaterial = enemyColor;
+            }
+            if(reach.Value <= selectedUnit.AttackRange)
+            {
+                Debug.Log("Attack Range");
+                Renderer highlightMaterial = highlightedTile.GetComponent<Renderer>();
+                highlightMaterial.sharedMaterial = enemyColor;
+            }
+            
+            highlightedTile.SetActive(true);
+        }
     }
 
 

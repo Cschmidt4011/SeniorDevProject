@@ -83,4 +83,9 @@ public class GridData
         return copy;
     }
 
+    public void CopyBack(GridData other)
+    {
+        System.Array.Copy(other.tiles, tiles, tiles.Length);
+    }
+
 }

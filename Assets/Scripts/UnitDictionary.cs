@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using System.Data.Common;
+using System.Linq;
 using System.Numerics;
 using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.TerrainTools;
 
 /// <summary>
 /// This class acts seperately from the to prevent clutter and to streamline Unit Manipulation. It heavily uitilizes the GridData class as the tiles dictionary must be updated to ensure synced positions and previews. 
@@ -17,6 +20,8 @@ public class UnitDictionary
     {
         this.grid = grid;
     }
+
+    public IEnumerable<Unit> GetAll => units.Values;
 
     //Essential function, Assigns the tiles ID at the same time, If they aren't in sync. The units wont move in the same fashion.
     //Can see it works in two parts.
@@ -56,6 +61,17 @@ public class UnitDictionary
         return true;
     }
 
+    public bool AttackUnit(int aId, int eID)
+    {
+        if(!units.TryGetValue(aId, out Unit PlayerUnit)) return false;
+        if(!units.TryGetValue(eID, out Unit EnemyUnit)) return false;
+
+        EnemyUnit.Health = EnemyUnit.Health - PlayerUnit.Damage;
+        Debug.Log(EnemyUnit.Health);
+        return true;
+
+    }
+
     public void RemoveUnit(int id)
     {
         if(!units.TryGetValue(id, out Unit unit)) return;
@@ -70,5 +86,28 @@ public class UnitDictionary
         
     }
 
+    public UnitDictionary Clone()
+    {
+        var copy = new UnitDictionary(grid);
+        copy.nextID = nextID;
+        foreach(var unit in units)
+        {
+            copy.units[unit.Key] = unit.Value.Clone();
+        }
+        return copy;
+    }
+
+    public void CopyBack(UnitDictionary Copy)
+    {
+        units.Clear();
+
+        foreach (var keyValuePair in Copy.units)
+        {
+            units[keyValuePair.Key] = keyValuePair.Value.Clone();
+        }
+
+        nextID = Copy.nextID;
+
+    }
     
 }
