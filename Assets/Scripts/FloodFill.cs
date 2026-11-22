@@ -15,12 +15,13 @@ public class FloodFill
     }
     
     /// <summary>
-    /// Returns a Dictionary<Vector2Int, int> with any tiles that can be moved to within the movement range provided.
+    /// Returns a Dictionary<Vector2Int, int> with every traversable (Walkable) tile. Due to the nature of the CanWalk Function, it will
+    /// exempt any type of blockage (I.e Not Empty).  
     /// </summary>
     /// <param name="start"></param>
     /// <param name="moveRange"></param>
     /// <returns></returns>
-    public Dictionary<Vector2Int, int> GetReachable(Vector2Int start, int moveRange, int AttackRange)
+    public Dictionary<Vector2Int, int> GetReachable(Vector2Int start, int moveRange)
     {
         var dist = new Dictionary<Vector2Int, int> { [start] = 0 };
         var queue = new Queue<Vector2Int>();

@@ -1,19 +1,26 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using JetBrains.Annotations;
 using Mono.Cecil.Cil;
 using Unity.IO.LowLevel.Unsafe;
 using Unity.VisualScripting;
 using UnityEngine;
 
+public enum EnemyType{None,Thwarter, Knight, Broker }
+
 public class Unit
 {
+
+
     public readonly int  MoveRange;
     public readonly int AttackRange;
     public readonly int Damage;
     public Vector2Int Position;
     public readonly bool IsEnemy;
     public int MaxHealth, Id;
+
+    public EnemyType enemyType;
 
     public bool MoveComplete = false;
 
@@ -28,7 +35,7 @@ public class Unit
 
     public bool IsDead => health <= 0;
 
-    public Unit(Vector2Int position, int moveRange, int attackRange, int damage, int maxHealth, bool isEnemy)
+    public Unit(Vector2Int position, int moveRange, int attackRange, int damage, int maxHealth, bool isEnemy, EnemyType type = EnemyType.None)
     {
         Position = position;
         MoveRange = moveRange;
@@ -37,6 +44,7 @@ public class Unit
         Health = maxHealth;
         IsEnemy = isEnemy;
         Damage = damage;
+        Type = type;
     }
 
     public Unit Clone()
@@ -54,5 +62,9 @@ public class Unit
     public void CompleteMove(bool move) => MoveComplete = move;
 
     public void CompleteAttack(bool attack) => AttackComplete = attack;
+
+    public EnemyType Type {get ; private set; }
+    public int attackRange {get ; private set; }
+    public int moverange {get ; private set; }
 }
 

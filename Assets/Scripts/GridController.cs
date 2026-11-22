@@ -7,6 +7,7 @@ using UnityEditor.UIElements;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System;
 
 public class GridController : MonoBehaviour 
 {
@@ -17,6 +18,7 @@ public class GridController : MonoBehaviour
     public FloodFill floodFill;
     public UnitDictionary units;
     private UnitDictionary UnitClone;
+    private EnemyAI enemyAI;
     public TurnController turnController;
 
 
@@ -54,10 +56,12 @@ public class GridController : MonoBehaviour
         floodFill = new FloodFill(grid);
         units = new UnitDictionary(grid);
         turnController = new TurnController();
+        
 
         // test wall: expect 22 reachable from (3,3) with range 3
         grid.Set(new Vector2Int(4, 3), new Tile { terrain = Terrain.Blocked });
 
+        enemyAI = new EnemyAI(grid, floodFill, units);
         BuildLevel();
         HighlightFoundations();
 
@@ -149,7 +153,7 @@ public class GridController : MonoBehaviour
                 Debug.Log("Building");
                 selectedUnit = units.GetUnit(occupant);
                 ClearHighlights();
-                reachable = floodFill.GetReachable(selectedUnit.Position, selectedUnit.MoveRange, selectedUnit.AttackRange);
+                reachable = floodFill.GetReachable(selectedUnit.Position, selectedUnit.MoveRange);
                 BuildHighlightReach(reachable);
                 return;
             }
@@ -183,19 +187,45 @@ public class GridController : MonoBehaviour
 
     } 
 
-    void EndPlayerTurn()
+    public void EndPlayerTurn()
     {
-        Deselect();            // clear selection and highlights
+        foreach(Unit unit in units.GetAll)
+        {
+            if (!unit.IsEnemy)
+            {
+                units.ResetActions(unit.Id);
+            }
+        }
+        Deselect();
         turnController.EndPlayerTurn();
-        RunEnemyTurn();        // for now, runs instantly
+
+        enemyAI.EnactEnemyTurn();
+        UpdateVisuals();
+
+        
         turnController.EndEnemyTurn();
+        TakeSnapShot();
     }
 
-    void RunEnemyTurn()
+    private void UpdateVisuals()
     {
-        Deselect();
-        turnController.EndEnemyTurn();
-        SnapShotTaken = false;
+        var alive = new HashSet<int>();
+
+        foreach(Unit u in units.GetAll)
+        {
+            alive.Add(u.Id);
+            var obj = UnitsSpawned[u.Id];
+            obj.SetActive(true);
+            obj.transform.position = CellToWorld(u.Position);
+        }
+
+        foreach (var pair in UnitsSpawned)
+        {
+            if(!alive.Contains(pair.Key))
+            {
+                pair.Value.SetActive(false);
+            }
+        }
     }
 
     /// <summary>
@@ -214,7 +244,7 @@ public class GridController : MonoBehaviour
         units.AddUnit(player);
         UnitsSpawned[player.Id] = Instantiate(playerPrefab, CellToWorld(player.Position), Quaternion.identity);
 
-        var enemy = new Unit(new Vector2Int(2, 3), 3, 1, 1, 3, true);
+        var enemy = new Unit(new Vector2Int(2, 3), 3, 1, 1, 3, true, EnemyType.Thwarter);
         units.AddUnit(enemy);
         UnitsSpawned[enemy.Id] = Instantiate(enemyPrefab, CellToWorld(enemy.Position), Quaternion.identity);
     }
@@ -312,6 +342,17 @@ public class GridController : MonoBehaviour
         hasValidHover = true;
 
     }
+
+
+    private Unit EasyUnit(Vector2Int position, EnemyType enemyType)
+    {
+        switch (enemyType)
+        {
+            case EnemyType.Thwarter: return new Unit(position, 2, 1, 1, 3, true, enemyType);
+            default: return new Unit(position, 3, 1, 1, 2, true, enemyType);
+        }
+    }
+
 
     void OnDrawGizmos()
     {

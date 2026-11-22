@@ -68,6 +68,7 @@ public class UnitDictionary
 
         EnemyUnit.Health = EnemyUnit.Health - PlayerUnit.Damage;
         Debug.Log(EnemyUnit.Health);
+        PlayerUnit.AttackComplete = true;
         return true;
 
     }
@@ -84,6 +85,12 @@ public class UnitDictionary
 
         units.Remove(id);
         
+    }
+
+    public void ResetActions(int id)
+    {
+        units[id].AttackComplete = false;
+        units[id].MoveComplete = false;
     }
 
     public UnitDictionary Clone()
