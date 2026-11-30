@@ -20,6 +20,8 @@ public class GridController : MonoBehaviour
     private UnitDictionary UnitClone;
     private EnemyAI enemyAI;
     public TurnController turnController;
+    private ObjectiveController objective;
+    public bool GameOver => objective.currenState != ObjectiveController.GameState.Ongoing;
 
 
 
@@ -34,6 +36,7 @@ public class GridController : MonoBehaviour
     public GameObject wallPrefab;
     public GameObject playerPrefab;
     public GameObject enemyPrefab;
+    public GameObject structureprefab;
 
     public Material moveColor;
     public Material enemyColor;
@@ -55,14 +58,13 @@ public class GridController : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        // Test objective
+        objective = new ObjectiveController(5);
+
         grid = new GridData(gridWidth, gridHeight);
         floodFill = new FloodFill(grid);
         units = new UnitDictionary(grid);
         turnController = new TurnController();
-        
-
-        // test wall: expect 22 reachable from (3,3) with range 3
-        grid.Set(new Vector2Int(4, 3), new Tile { terrain = Terrain.Blocked });
 
         enemyAI = new EnemyAI(grid, floodFill, units);
         BuildLevel();
@@ -81,6 +83,7 @@ public class GridController : MonoBehaviour
         CheckPosition();
         
         if(!turnController.IsPlayerTurn) return;
+        if (GameOver) return;
         if(!SnapShotTaken)
         {
             TakeSnapShot();
@@ -104,7 +107,7 @@ public class GridController : MonoBehaviour
 
 
             //Check if can Attack Enemy
-            if(occupant != 0 && units.GetUnit(occupant).IsEnemy)
+            if(selectedUnit != null && !selectedUnit.IsEnemy && occupant != 0 && units.GetUnit(occupant).IsEnemy)
             {
                 if(!selectedUnit.AttackComplete)
                 {
@@ -161,7 +164,7 @@ public class GridController : MonoBehaviour
                 Deselect();
                 return;
             }
-            if(occupant != 0)
+            if(occupant != 0 && !units.GetUnit(occupant).IsStructure)
             {
                 Debug.Log("Building");
                 selectedUnit = units.GetUnit(occupant);
@@ -183,6 +186,7 @@ public class GridController : MonoBehaviour
 
     public void ResetTurn()
     {
+        if (GameOver) return;
         grid.CopyBack(gridClone);
         units.CopyBack(UnitClone);
         Deselect();
@@ -201,6 +205,7 @@ public class GridController : MonoBehaviour
 
     public void EndPlayerTurn()
     {
+        if (GameOver) return;
         foreach(Unit unit in units.GetAll)
         {
             if (!unit.IsEnemy)
@@ -213,9 +218,16 @@ public class GridController : MonoBehaviour
 
         enemyAI.EnactEnemyTurn();
         UpdateVisuals();
-
-        
         turnController.EndEnemyTurn();
+
+        objective.SurviveCheck(turnController, units);
+        if (GameOver)
+        {
+            RefreshHighlights();
+            // show win/lose here
+            return;
+        }
+
         TakeSnapShot();
         RefreshHighlights();
     }
@@ -266,6 +278,14 @@ public class GridController : MonoBehaviour
         units.AddUnit(enemy2);
         UnitsSpawned[enemy2.Id] = Instantiate(enemyPrefab, CellToWorld(enemy2.Position), Quaternion.identity);
 
+        SpawnStructure(new Vector2Int(6, 2));
+        SpawnStructure(new Vector2Int(1, 6));
+        void SpawnStructure(Vector2Int cell)
+        {
+            var s = new Unit(cell, 0, 0, 0, 4, false, EnemyType.None, true);
+            units.AddUnit(s);
+            UnitsSpawned[s.Id] = Instantiate(structureprefab, CellToWorld(cell), Quaternion.identity);
+        }
     }
 
     /// <summary>

@@ -21,6 +21,7 @@ public class Constrainer : IEnemyBehavior
         var tiles = new List<Vector2Int>();
         if (EnemyHelpers.Distance(self.Position, target.Position) <= self.AttackRange)
         {
+            if (target.IsStructure) tiles.Add(target.Position);
             foreach (Vector2Int offset in Offsets)
             {
                 Vector2Int cell = target.Position + offset;

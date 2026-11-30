@@ -6,6 +6,7 @@ using Mono.Cecil.Cil;
 using Unity.IO.LowLevel.Unsafe;
 using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.SocialPlatforms;
 
 public enum EnemyType{None,Thwarter, Constrainer, Broker }
 
@@ -17,7 +18,7 @@ public class Unit
     public readonly int AttackRange;
     public readonly int Damage;
     public Vector2Int Position;
-    public readonly bool IsEnemy;
+    public readonly bool IsEnemy, IsStructure;
     public int MaxHealth, Id;
 
     public EnemyType enemyType;
@@ -35,7 +36,7 @@ public class Unit
 
     public bool IsDead => health <= 0;
 
-    public Unit(Vector2Int position, int moveRange, int attackRange, int damage, int maxHealth, bool isEnemy, EnemyType type = EnemyType.None)
+    public Unit(Vector2Int position, int moveRange, int attackRange, int damage, int maxHealth, bool isEnemy, EnemyType type = EnemyType.None, bool isstructure = false)
     {
         Position = position;
         MoveRange = moveRange;
@@ -45,11 +46,12 @@ public class Unit
         IsEnemy = isEnemy;
         Damage = damage;
         Type = type;
+        IsStructure = isstructure;
     }
 
     public Unit Clone()
     {
-        var clone = new Unit(Position, MoveRange, AttackRange, Damage, MaxHealth, IsEnemy, Type);
+        var clone = new Unit(Position, MoveRange, AttackRange, Damage, MaxHealth, IsEnemy, Type, IsStructure);
         clone.AssignId(Id);
         clone.health = health;
         return clone;
