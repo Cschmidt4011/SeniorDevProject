@@ -63,12 +63,12 @@ public class UnitDictionary
 
     public bool AttackUnit(int aId, int eID)
     {
-        if(!units.TryGetValue(aId, out Unit PlayerUnit)) return false;
-        if(!units.TryGetValue(eID, out Unit EnemyUnit)) return false;
+        if(!units.TryGetValue(aId, out Unit initiator)) return false;
+        if(!units.TryGetValue(eID, out Unit victim)) return false;
 
-        EnemyUnit.Health = EnemyUnit.Health - PlayerUnit.Damage;
-        Debug.Log(EnemyUnit.Health);
-        PlayerUnit.AttackComplete = true;
+        victim.Health = victim.Health - initiator.Damage;
+        Debug.Log(victim.Health);
+        initiator.AttackComplete = true;
         return true;
 
     }
@@ -116,5 +116,7 @@ public class UnitDictionary
         nextID = Copy.nextID;
 
     }
+
+    public bool TryGetUnit(int id, out Unit unit) => units.TryGetValue(id, out unit);
     
 }

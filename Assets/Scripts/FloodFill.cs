@@ -2,7 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Intended to 
+/// Populates the grid and pulls the tiles near whatever calls it. 
+/// The basis of our movement and gives us the 2D grid for navigation rather than utilizing 3D space.
 /// </summary>
 public class FloodFill
 {
@@ -15,8 +16,8 @@ public class FloodFill
     }
     
     /// <summary>
-    /// Returns a Dictionary<Vector2Int, int> with every traversable (Walkable) tile. Due to the nature of the CanWalk Function, it will
-    /// exempt any type of blockage (I.e Not Empty).  
+    /// Returns a Dictionary<Vector2Int, int> with every traversable (Walkable) tile. 
+    /// Due to the nature of the CanWalk Function, it will exempt any type of blockage (I.e Not Empty).  
     /// </summary>
     /// <param name="start"></param>
     /// <param name="moveRange"></param>

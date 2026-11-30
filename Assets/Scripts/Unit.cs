@@ -7,7 +7,7 @@ using Unity.IO.LowLevel.Unsafe;
 using Unity.VisualScripting;
 using UnityEngine;
 
-public enum EnemyType{None,Thwarter, Knight, Broker }
+public enum EnemyType{None,Thwarter, Constrainer, Broker }
 
 public class Unit
 {
@@ -49,7 +49,7 @@ public class Unit
 
     public Unit Clone()
     {
-        var clone = new Unit(Position, MoveRange, AttackRange, Damage, MaxHealth, IsEnemy);
+        var clone = new Unit(Position, MoveRange, AttackRange, Damage, MaxHealth, IsEnemy, Type);
         clone.AssignId(Id);
         clone.health = health;
         return clone;

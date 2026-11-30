@@ -1127,6 +1127,8 @@ MonoBehaviour:
   enemyPrefab: {fileID: 8465420873841499268, guid: ff971287a06182249a05cffdef006cc3, type: 3}
   moveColor: {fileID: 2100000, guid: 88d7c35caf5a81b44b2568268cbace0a, type: 2}
   enemyColor: {fileID: 2100000, guid: d49d72c71e3830a4da2a135b8dda8db6, type: 2}
+  threatColor: {fileID: 2100000, guid: 7150fc603862666499a8b7733bb4f36f, type: 2}
+  moveThreatColor: {fileID: 2100000, guid: 2ca4716ff3a98a941adaa239722a1d9c, type: 2}
   Highlights: {fileID: 4374902486507331819, guid: 85b19086862516241bf5d5d83e29c282, type: 3}
   highlightRoot: {fileID: 0}
 --- !u!4 &1618018699

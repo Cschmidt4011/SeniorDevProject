@@ -5,6 +5,9 @@ using UnityEngine;
 //Terrain varies based on the level, required for looking up and referencing what is in the position.
 public enum Terrain { Empty, Wall, Blocked }
 
+/// <summary>
+/// The basis of any 2D tile, Our information about the object sitting on the space is here rather than attached to individual game objects...
+/// </summary>
 public struct Tile
 {
     public Terrain terrain;
