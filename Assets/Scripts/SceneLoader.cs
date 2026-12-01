@@ -14,4 +14,10 @@ public class SceneLoader : MonoBehaviour
         int currentSceneIndex = SceneManager.GetActiveScene().buildIndex;
         SceneManager.LoadScene(currentSceneIndex + 1);
     }
+
+    // Only works in a build, does nothing in the editor.
+    public void QuitGame()
+    {
+        Application.Quit();
+    }
 }

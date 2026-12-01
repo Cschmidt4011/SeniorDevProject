@@ -39,16 +39,19 @@ public static class EnemyHelpers
     /// </summary>
     public static bool MoveToward(Unit self, Vector2Int targetCell, GridData grid, FloodFill floodFill, UnitDictionary units)
     {
+        //
         var reachable = floodFill.GetReachable(self.Position, self.MoveRange);
+        var steps = floodFill.GetReachable(targetCell, int.MaxValue, self.Position);
+
+        if (!steps.TryGetValue(self.Position, out int bestDist)) return false;
         Vector2Int best = self.Position;
-        int bestDist = Distance(self.Position, targetCell);
 
         foreach (Vector2Int cell in reachable.Keys)
         {
-            // FloodFill also returns walls and occupied tiles, which MoveUnit refuses, so only consider tiles we can actually stand on.
+            // FloodFill already skips walls and occupied tiles, so this only skips our own tile.
             if (!grid.CanEnter(cell)) continue;
+            if (!steps.TryGetValue(cell, out int d)) continue;
 
-            int d = Distance(cell, targetCell);
             if (d < bestDist)
             {
                 bestDist = d;

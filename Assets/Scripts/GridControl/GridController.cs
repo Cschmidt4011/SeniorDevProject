@@ -1,11 +1,7 @@
 using System.Collections.Generic;
-using JetBrains.Annotations;
-using NUnit.Framework;
-using Unity.VisualScripting;
-using UnityEditor;
-using UnityEditor.UIElements;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using System;
 
@@ -91,7 +87,8 @@ public class GridController : MonoBehaviour
         }
 
 
-        if (hasValidHover && Mouse.current.leftButton.wasPressedThisFrame)
+        if (hasValidHover && Mouse.current.leftButton.wasPressedThisFrame
+            && !EventSystem.current.IsPointerOverGameObject())
         {
             Debug.Log($"clicked {hoveredTile}, selected at {(selectedUnit != null ? selectedUnit.Position.ToString() : "none")}, reachable {reachable.Count}");
             int occupant = grid.Get(hoveredTile).occupantID;
@@ -131,10 +128,7 @@ public class GridController : MonoBehaviour
 
                     Deselect();
                     return;
-                }
-            
-
-                    
+                }    
 
             }
 
@@ -158,9 +152,6 @@ public class GridController : MonoBehaviour
                     Deselect();
                     return;
                 }
-
-
-
                 Deselect();
                 return;
             }
@@ -278,6 +269,10 @@ public class GridController : MonoBehaviour
         units.AddUnit(enemy2);
         UnitsSpawned[enemy2.Id] = Instantiate(enemyPrefab, CellToWorld(enemy2.Position), Quaternion.identity);
 
+        var enemy3 = EasyUnit(new Vector2Int(0, 2), EnemyType.Broker);
+        units.AddUnit(enemy3);
+        UnitsSpawned[enemy3.Id] = Instantiate(enemyPrefab, CellToWorld(enemy3.Position), Quaternion.identity);
+
         SpawnStructure(new Vector2Int(6, 2));
         SpawnStructure(new Vector2Int(1, 6));
         void SpawnStructure(Vector2Int cell)
@@ -316,7 +311,8 @@ public class GridController : MonoBehaviour
     /// Tracking: the target unit's tile, but only if the enemy can move within attack range of it.
     /// Locked: exactly the plan's tiles (attacker position + each offset).
     /// Containing: the absolute tiles locked in when the plan was made (plan.TargetTiles).
-    /// </summary>
+    /// THIS IS CALLED BEFORE REFRESHHIGHLIGHTS
+    /// /// </summary>
     void ComputeThreatened()
     {
         threatened.Clear();
@@ -365,7 +361,7 @@ public class GridController : MonoBehaviour
 
     /// <summary>
     /// Works out each tile's state, then picks ONE material for it by priority:
-    /// reachable + threatened > threatened > attackable enemy > reachable.
+    /// attackable enemy > reachable + threatened > threatened > reachable.
     /// Call this whenever the selection, unit positions, or turn changes.
     /// </summary>
     void RefreshHighlights()
@@ -381,20 +377,21 @@ public class GridController : MonoBehaviour
 
                 bool reach = reachable.TryGetValue(cell, out int steps);
                 bool threat = threatened.Contains(cell);
+                bool attack = IsAttackable(cell);
 
-                if (!reach && !threat)
+                if (!reach && !threat && !attack)
                 {
                     obj.SetActive(false);
                     continue;
                 }
 
                 Material mat;
-                if (reach && threat)
+                if (attack)
+                    mat = enemyColor;
+                else if (reach && threat)
                     mat = moveThreatColor;
                 else if (threat)
                     mat = threatColor;
-                else if (IsAttackable(cell, steps))
-                    mat = enemyColor;
                 else
                     mat = moveColor;
 
@@ -404,13 +401,14 @@ public class GridController : MonoBehaviour
         }
     }
 
-    // A reachable tile the selected unit could attack: an enemy on it, or within the selected unit's attack range.
-    bool IsAttackable(Vector2Int cell, int steps)
+    // True if the tile holds an enemy the selected unit can attack from where it stands.
+    bool IsAttackable(Vector2Int cell)
     {
-        if (selectedUnit == null) return false;
+        if (selectedUnit == null || selectedUnit.IsEnemy || selectedUnit.AttackComplete) return false;
+
         int id = grid.Get(cell).occupantID;
-        bool enemyHere = id != 0 && units.GetUnit(id).IsEnemy;
-        return enemyHere || steps <= selectedUnit.AttackRange;
+        if(id == 0 || !units.GetUnit(id).IsEnemy) return false;
+        return EnemyHelpers.Distance(selectedUnit.Position, cell) <= selectedUnit.AttackRange;
     }
 
     void Deselect()
@@ -452,11 +450,13 @@ public class GridController : MonoBehaviour
         {
             case EnemyType.Thwarter: return new Unit(position, 2, 1, 1, 3, true, enemyType);
             case EnemyType.Constrainer: return new Unit(position, 1, 5, 2, 2, true, enemyType);
+            case EnemyType.Broker: return new Unit(position, 2, 3, 1, 3, true, enemyType);
             default: return new Unit(position, 3, 1, 1, 2, true, enemyType);
         }
     }
 
 
+/*
     void OnDrawGizmos()
     {
         // grid outlines (visible even before pressing Play)
@@ -477,6 +477,6 @@ public class GridController : MonoBehaviour
             Gizmos.DrawCube(CellToWorld(pair.Key) + Vector3.up * 0.05f,
                             new Vector3(gridSize * 0.9f, 0.05f, gridSize * 0.9f));
     }
-
+*/
 
 }

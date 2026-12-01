@@ -63,6 +63,7 @@ public class EnemyAI
             default: return new Thwarter();
 
             case EnemyType.Constrainer: return new Constrainer();
+            case EnemyType.Broker: return new Broker();
         }
 
     }

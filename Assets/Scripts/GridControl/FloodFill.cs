@@ -22,7 +22,7 @@ public class FloodFill
     /// <param name="start"></param>
     /// <param name="moveRange"></param>
     /// <returns></returns>
-    public Dictionary<Vector2Int, int> GetReachable(Vector2Int start, int moveRange)
+    public Dictionary<Vector2Int, int> GetReachable(Vector2Int start, int moveRange, Vector2Int? ignore = null)
     {
         var dist = new Dictionary<Vector2Int, int> { [start] = 0 };
         var queue = new Queue<Vector2Int>();
@@ -37,7 +37,7 @@ public class FloodFill
             foreach (var next in grid.Neighbors(cur))
             {
                 if (dist.ContainsKey(next)) continue;   // already visited
-                if (!CanWalk(next)) continue;           // terrain/occupant check
+                if (next != ignore && !CanWalk(next)) continue; // now will ignore specified tiles. terrain/occupant check
                 dist[next] = dist[cur] + 1;
                 queue.Enqueue(next);
             }
@@ -48,7 +48,8 @@ public class FloodFill
 
     private bool CanWalk(Vector2Int cell)
     {
-        return !grid.IsBlocked(cell);
+        
+        return grid.CanEnter(cell);
     }
 
 }
