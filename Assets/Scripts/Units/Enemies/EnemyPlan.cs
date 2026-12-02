@@ -42,6 +42,8 @@ public class EnemyPlan
         };
     }
 
+    public void SetTargetTiles(List<Vector2Int> tiles) => TargetTiles = tiles;
+
     public EnemyPlan Clone()
     {
         return new EnemyPlan

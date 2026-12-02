@@ -5,6 +5,14 @@ public class ObjectiveController
 
     private readonly int TurnGoal;
 
+    /// <summary>
+    /// Could set a Serializible Field on the Grid Contoller (Or whatever Event System) and set that Objective State to that specifically based on what level we are doing.
+    /// </summary>
+    public enum ObjectiveType
+    {
+        protect, survival, clear   
+    }
+
     public enum GameState
     {
         Ongoing, Won, Lost

@@ -56,6 +56,20 @@ public class EnemyAI
         }
     }
 
+        public void OnUnitPushed(Unit unit, GridData grid)
+    {
+        foreach (EnemyPlan plan in plans)
+        {
+            if (plan.AttackerID == unit.Id && plan.mode == GamePlan.Containing && plan.TargetTiles.Count > 0)
+                plan.SetTargetTiles(Constrainer.TilesOnSelf(unit.Position, grid));
+        }
+    }
+
+    private List<EnemyPlan> savedPlans = new List<EnemyPlan>();
+
+    public void SavePlans() => savedPlans = plans.ConvertAll(p => p.Clone());
+    public void RestorePlans() => plans = savedPlans.ConvertAll(p => p.Clone());
+
     IEnemyBehavior GetBehavior(EnemyType type)
     {
         switch (type)

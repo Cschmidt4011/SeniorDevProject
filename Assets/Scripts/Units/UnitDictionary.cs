@@ -69,6 +69,20 @@ public class UnitDictionary
 
     }
 
+    public bool PushUnit(int id, Vector2Int dir)
+    {
+        if (!units.TryGetValue(id, out Unit unit)) return false;
+        Vector2Int dest = unit.Position + dir;
+
+        if (grid.CanEnter(dest)) return MoveUnit(id, dest);
+        unit.Health -= 1;
+
+        if (grid.InBounds(dest) && units.TryGetValue(grid.Get(dest).occupantID, out Unit hit))
+        hit.Health -= 1;
+
+        return false;
+    }
+
     public void RemoveUnit(int id)
     {
         if(!units.TryGetValue(id, out Unit unit)) return;

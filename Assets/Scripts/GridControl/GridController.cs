@@ -117,12 +117,22 @@ public class GridController : MonoBehaviour
                         units.AttackUnit(selectedUnit.Id, occupant);
                         selectedUnit.CompleteAttack(true);
 
-                        if(units.GetUnit(occupant).IsDead)
+                        Unit victim = units.GetUnit(occupant);
+                        if (!victim.IsDead)
                         {
-                            units.RemoveUnit(occupant);
-                            var obj = UnitsSpawned[occupant];
-                            obj.SetActive(false);
+                                Vector2Int dir = victim.Position - selectedUnit.Position;
+                                if (units.PushUnit(occupant, dir))
+                                    enemyAI.OnUnitPushed(victim, grid);
+
                         }
+                        
+                        foreach (Unit u in new List<Unit>(units.GetAll))
+                        {
+                            if (u.IsDead) units.RemoveUnit(u.Id);
+                        }
+                        
+
+                        UpdateVisuals();
 
                     }
 
@@ -173,6 +183,7 @@ public class GridController : MonoBehaviour
     {
         gridClone = grid.Clone();
         UnitClone = units.Clone();
+        enemyAI.SavePlans();
     }
 
     public void ResetTurn()
@@ -180,6 +191,7 @@ public class GridController : MonoBehaviour
         if (GameOver) return;
         grid.CopyBack(gridClone);
         units.CopyBack(UnitClone);
+        enemyAI.RestorePlans();
         Deselect();
 
         foreach(Unit u in units.GetAll)

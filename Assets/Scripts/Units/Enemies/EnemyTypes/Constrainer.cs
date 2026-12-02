@@ -32,6 +32,16 @@ public class Constrainer : IEnemyBehavior
         return EnemyPlan.Containing(self.Id, target.Id, tiles, Vector2Int.zero, self.Damage);
     }
 
+    public static List<Vector2Int> TilesOnSelf(Vector2Int center, GridData grid)
+    {
+        var tiles = new List<Vector2Int>();
+        foreach (Vector2Int offset in Offsets)
+            if (grid.InBounds(center + offset)) tiles.Add(center + offset);
+
+        tiles.Add(center);
+        return tiles;
+    }
+
     ///This needs to be changed to make it so that the artillerist tries to stay as far away from the player as possible,
     ///while remaining within attack range.
     public void Resolve(EnemyPlan plan, Unit self, GridData grid, FloodFill floodFill, UnitDictionary units)
@@ -42,7 +52,7 @@ public class Constrainer : IEnemyBehavior
             foreach (Vector2Int cell in plan.TargetTiles)
             {
                 int id = grid.Get(cell).occupantID;
-                if (id == 0 || !units.TryGetUnit(id, out Unit victim) || victim.IsEnemy || victim.IsDead) continue;
+                if (id == 0 || !units.TryGetUnit(id, out Unit victim) || victim.IsDead) continue;
 
                 units.AttackUnit(self.Id, id);
                 if (victim.IsDead)
