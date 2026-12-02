@@ -8,21 +8,13 @@ using UnityEngine.InputSystem;
 /// </summary>
 public class OrbitCamera : MonoBehaviour
 {
-    [Tooltip("The plane in the scene to look at. The camera orbits the center of this renderer.")]
     [SerializeField] private Renderer targetPlane;
 
-    [Header("Distance from plane center")]
     [SerializeField, Min(0.1f)] private float minDistance = 6f;
     [SerializeField, Min(0.1f)] private float maxDistance = 18f;
-    [Tooltip("How far one scroll notch moves the camera.")]
     [SerializeField] private float zoomStep = 1f;
-
-    [Header("Tilt (0 = level with plane, 90 = straight down)")]
     [SerializeField, Range(1f, 89f)] private float minPitch = 15f;
     [SerializeField, Range(1f, 89f)] private float maxPitch = 85f;
-
-    [Header("Rotation")]
-    [Tooltip("Degrees rotated per pixel of mouse movement.")]
     [SerializeField] private float rotateSpeed = 0.2f;
 
     private float yaw;

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -23,11 +24,21 @@ public class GridController : MonoBehaviour
 
     [SerializeField] private TMP_Text TurnDisplay;
 
+    // End-of-game screens. Win/Lose start hidden; Ongoing is the in-game UI that gets hidden when the game ends.
+    [SerializeField] private GameObject winObject;
+    [SerializeField] private GameObject loseObject;
+    [SerializeField] private GameObject ongoingObject;
+
 
     public float gridSize = 1f;
     public int gridWidth = 8;
     public int gridHeight = 8;
     public LayerMask groundMask = ~0;
+
+    [SerializeField] private float enemyStepDelay = 0.5f;
+    private bool enemyTurnRunning;
+
+
     public GameObject groundPrefab;
     public GameObject wallPrefab;
     public GameObject playerPrefab;
@@ -69,6 +80,8 @@ public class GridController : MonoBehaviour
         // Plan once up front so turn 1 has threats to show; enemies carry these out at the end of turn 1.
         enemyAI.PlanEnemyTurn();
         RefreshHighlights();
+        ShowGameState();
+
 
     }
 
@@ -188,7 +201,7 @@ public class GridController : MonoBehaviour
 
     public void ResetTurn()
     {
-        if (GameOver) return;
+        if (GameOver || !turnController.IsPlayerTurn) return;
         grid.CopyBack(gridClone);
         units.CopyBack(UnitClone);
         enemyAI.RestorePlans();
@@ -208,31 +221,46 @@ public class GridController : MonoBehaviour
 
     public void EndPlayerTurn()
     {
-        if (GameOver) return;
+        if (GameOver || enemyTurnRunning) return;
         foreach(Unit unit in units.GetAll)
-        {
-            if (!unit.IsEnemy)
-            {
-                units.ResetActions(unit.Id);
-            }
-        }
+            if (!unit.IsEnemy) units.ResetActions(unit.Id);
         Deselect();
         turnController.EndPlayerTurn();
+        StartCoroutine(EnemyTurnRoutine());
+    }
 
-        enemyAI.EnactEnemyTurn();
+    IEnumerator EnemyTurnRoutine()
+    {
+        enemyTurnRunning = true;
+        yield return enemyAI.EnactEnemyTurn(enemyStepDelay, UpdateVisuals);
+
         UpdateVisuals();
         turnController.EndEnemyTurn();
-
         objective.SurviveCheck(turnController, units);
+        RefreshHighlights();
+        enemyTurnRunning = false;
+
         if (GameOver)
         {
-            RefreshHighlights();
-            // show win/lose here
-            return;
+            ShowGameState();
+            yield break;
         }
 
         TakeSnapShot();
-        RefreshHighlights();
+        
+
+    }
+
+    /// <summary>
+    /// Turns the win, lose and ongoing objects on or off to match the objective's current state.
+    /// Any of the three can be left empty in the Inspector.
+    /// </summary>
+    private void ShowGameState()
+    {
+        var state = objective.currenState;
+        if (winObject != null) winObject.SetActive(state == ObjectiveController.GameState.Won);
+        if (loseObject != null) loseObject.SetActive(state == ObjectiveController.GameState.Lost);
+        if (ongoingObject != null) ongoingObject.SetActive(state == ObjectiveController.GameState.Ongoing);
     }
 
     private void UpdateVisuals()

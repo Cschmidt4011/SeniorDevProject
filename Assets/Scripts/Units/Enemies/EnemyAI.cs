@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using System.Collections;
 
 /// <summary>
 /// EnemyAi exists as a controller of the enemyAI. What UnitDictionary is to Unit, EnemyAI is to any class related to Enemy AI.
@@ -19,20 +20,26 @@ public class EnemyAI
         Units = units;
     }
 
-
-    public void EnactEnemyTurn()
+    /// <summary>
+    /// EnactEnemyTurn is now an IEnumerator so it can be called as a Couroutine, to delay the enemies actions (So they dont all happen at once).
+    /// Where as it calls each enemy plan it now delays itself whatever amount of seconds is called in the function.
+    /// </summary>
+    /// <param name="delay"></param>
+    /// <param name="onStep"></param>
+    /// <returns></returns>
+    public IEnumerator EnactEnemyTurn(float delay, System.Action onStep)
     {
-        Debug.Log("Enacting Turn");
-
-        var old = new List<EnemyPlan>(plans);
         foreach(EnemyPlan plan in plans)
         {
             if(!Units.TryGetUnit(plan.AttackerID, out Unit attacker) || attacker.IsDead) continue;
             GetBehavior(attacker.Type).Resolve(plan, attacker, Grid, FloodFill, Units);
+            onStep?.Invoke(); //onStep isnt null, call it. This will call the UpdateVisuals() function so that after each plan, is completed in the loop itll update visuals.
+            yield return new WaitForSeconds(delay);
         }
 
         PlanEnemyTurn();
     }
+    
 
     /// <summary>
     /// Every living enemy decides what it will do next enemy turn. The plans are shown to the player during their turn.
