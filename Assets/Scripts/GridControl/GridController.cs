@@ -31,6 +31,7 @@ public class GridController : MonoBehaviour
     public GameObject groundPrefab;
     public GameObject wallPrefab;
     public GameObject playerPrefab;
+    public GameObject shooterPrefab; // Optional, falls back to playerPrefab if left empty.
     public GameObject enemyPrefab;
     public GameObject structureprefab;
 
@@ -108,10 +109,7 @@ public class GridController : MonoBehaviour
             {
                 if(!selectedUnit.AttackComplete)
                 {
-                    int dist = Mathf.Abs(hoveredTile.x - selectedUnit.Position.x) 
-                             + Mathf.Abs(hoveredTile.y - selectedUnit.Position.y);
-
-                    if (dist <= selectedUnit.AttackRange)
+                    if (PlayerAttacks.GetTargets(selectedUnit, grid, units).Contains(hoveredTile))
                     {
                         Debug.Log("Hit");
                         units.AttackUnit(selectedUnit.Id, occupant);
@@ -120,7 +118,9 @@ public class GridController : MonoBehaviour
                         Unit victim = units.GetUnit(occupant);
                         if (!victim.IsDead)
                         {
-                                Vector2Int dir = victim.Position - selectedUnit.Position;
+                                // Always push exactly 1 tile, even for ranged hits.
+                                Vector2Int delta = victim.Position - selectedUnit.Position;
+                                Vector2Int dir = new Vector2Int(Math.Sign(delta.x), Math.Sign(delta.y));
                                 if (units.PushUnit(occupant, dir))
                                     enemyAI.OnUnitPushed(victim, grid);
 
@@ -267,11 +267,16 @@ public class GridController : MonoBehaviour
         Instantiate(wallPrefab, CellToWorld(new Vector2Int(4, 3)), Quaternion.identity);
 
         // units
-        var player = new Unit(new Vector2Int(2, 2), 3, 1, 1, 3, false);
+        var player = PlayerUnit(new Vector2Int(2, 2), PlayerType.Brawler);
 
         //AddUnit must be called before instantiating anything so that the GridData tile array also recieves the information.
         units.AddUnit(player);
         UnitsSpawned[player.Id] = Instantiate(playerPrefab, CellToWorld(player.Position), Quaternion.identity);
+
+        var shooter = PlayerUnit(new Vector2Int(5, 1), PlayerType.Shooter);
+        units.AddUnit(shooter);
+        UnitsSpawned[shooter.Id] = Instantiate(shooterPrefab != null ? shooterPrefab : playerPrefab,
+            CellToWorld(shooter.Position), Quaternion.identity);
 
         var enemy = EasyUnit(new Vector2Int(2, 3), EnemyType.Thwarter);
         units.AddUnit(enemy);
@@ -418,9 +423,7 @@ public class GridController : MonoBehaviour
     {
         if (selectedUnit == null || selectedUnit.IsEnemy || selectedUnit.AttackComplete) return false;
 
-        int id = grid.Get(cell).occupantID;
-        if(id == 0 || !units.GetUnit(id).IsEnemy) return false;
-        return EnemyHelpers.Distance(selectedUnit.Position, cell) <= selectedUnit.AttackRange;
+        return PlayerAttacks.GetTargets(selectedUnit, grid, units).Contains(cell);
     }
 
     void Deselect()
@@ -455,6 +458,16 @@ public class GridController : MonoBehaviour
 
     }
 
+
+    // Stats: position, move, attack range, damage, max health.
+    private Unit PlayerUnit(Vector2Int position, PlayerType playerType)
+    {
+        switch (playerType)
+        {
+            case PlayerType.Shooter: return new Unit(position, 2, 4, 1, 2, false, EnemyType.None, false, playerType);
+            default: return new Unit(position, 3, 1, 1, 3, false, EnemyType.None, false, playerType);
+        }
+    }
 
     private Unit EasyUnit(Vector2Int position, EnemyType enemyType)
     {

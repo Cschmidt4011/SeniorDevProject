@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public enum EnemyType{None,Thwarter, Constrainer, Broker }
+public enum PlayerType { None, Brawler, Shooter }
+
 
 public class Unit
 {
@@ -14,8 +16,6 @@ public class Unit
     public Vector2Int Position;
     public readonly bool IsEnemy, IsStructure;
     public int MaxHealth, Id;
-
-    public EnemyType enemyType;
 
     public bool MoveComplete = false;
 
@@ -30,8 +30,9 @@ public class Unit
 
     public bool IsDead => health <= 0;
 
-    public Unit(Vector2Int position, int moveRange, int attackRange, int damage, int maxHealth, bool isEnemy, EnemyType type = EnemyType.None, bool isstructure = false)
+    public Unit(Vector2Int position, int moveRange, int attackRange, int damage, int maxHealth, bool isEnemy, EnemyType type = EnemyType.None, bool isstructure = false, PlayerType playerType = PlayerType.None)
     {
+        PlayerType = playerType;
         Position = position;
         MoveRange = moveRange;
         AttackRange = attackRange;
@@ -45,7 +46,7 @@ public class Unit
 
     public Unit Clone()
     {
-        var clone = new Unit(Position, MoveRange, AttackRange, Damage, MaxHealth, IsEnemy, Type, IsStructure);
+        var clone = new Unit(Position, MoveRange, AttackRange, Damage, MaxHealth, IsEnemy, Type, IsStructure, PlayerType);
         clone.AssignId(Id);
         clone.health = health;
         return clone;
@@ -60,7 +61,6 @@ public class Unit
     public void CompleteAttack(bool attack) => AttackComplete = attack;
 
     public EnemyType Type {get ; private set; }
-    public int attackRange {get ; private set; }
-    public int moverange {get ; private set; }
+    public PlayerType PlayerType {get ; private set; }
 }
 
