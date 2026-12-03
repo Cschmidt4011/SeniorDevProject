@@ -29,6 +29,11 @@ public class GridController : MonoBehaviour
     [SerializeField] private GameObject loseObject;
     [SerializeField] private GameObject ongoingObject;
 
+    [SerializeField] private AudioSource audioSource; 
+    [SerializeField] private AudioClip resetClip;
+    [SerializeField] private AudioClip hitClip;
+    [SerializeField] private AudioClip damageClip;
+
 
     public float gridSize = 1f;
     public int gridWidth = 8;
@@ -43,7 +48,10 @@ public class GridController : MonoBehaviour
     public GameObject wallPrefab;
     public GameObject playerPrefab;
     public GameObject shooterPrefab; // Optional, falls back to playerPrefab if left empty.
-    public GameObject enemyPrefab;
+    public GameObject enemyPrefab; // Fallback for any enemy type whose prefab below is left empty.
+    public GameObject thwarterPrefab;
+    public GameObject constrainerPrefab;
+    public GameObject brokerPrefab;
     public GameObject structureprefab;
 
     public Material moveColor;
@@ -56,6 +64,8 @@ public class GridController : MonoBehaviour
     GameObject[,] highlightObjects;
     public Transform highlightRoot;
     private Dictionary<int, GameObject> UnitsSpawned = new Dictionary<int, GameObject>();
+    private Dictionary<int, UnitMove> UnitMove = new Dictionary<int, UnitMove>();
+    private Dictionary<int, HealthDisplay> HealthDisplays = new Dictionary<int, HealthDisplay>();
     private Dictionary<Vector2Int, int> reachable = new Dictionary<Vector2Int, int>();
     private HashSet<Vector2Int> threatened = new HashSet<Vector2Int>();
     private Vector2Int hoveredTile;
@@ -167,7 +177,7 @@ public class GridController : MonoBehaviour
                 if(!units.GetUnit(selectedUnit.Id).MoveComplete && units.MoveUnit(selectedUnit.Id, hoveredTile))
                 {
                     Debug.Log("Moved");
-                    UnitsSpawned[selectedUnit.Id].transform.position = CellToWorld(hoveredTile);
+                    UnitMove[selectedUnit.Id].SlideTo(CellToWorld(hoveredTile));
 
                 }
                 if(occupant == 0)
@@ -202,6 +212,7 @@ public class GridController : MonoBehaviour
     public void ResetTurn()
     {
         if (GameOver || !turnController.IsPlayerTurn) return;
+        audioSource.PlayOneShot(resetClip);
         grid.CopyBack(gridClone);
         units.CopyBack(UnitClone);
         enemyAI.RestorePlans();
@@ -212,7 +223,8 @@ public class GridController : MonoBehaviour
             var obj = UnitsSpawned[u.Id];
             //When units Die, we will deactivate them since we may have to recall their data...
             obj.SetActive(true);
-            obj.transform.position = CellToWorld(u.Position);
+            UnitMove[u.Id].SnapTo(CellToWorld(u.Position));
+            HealthDisplays[u.Id].SetHealth(u.Health);
         }
         Debug.Log("Reseting");
         SnapShotTaken = false;
@@ -273,7 +285,8 @@ public class GridController : MonoBehaviour
             alive.Add(u.Id);
             var obj = UnitsSpawned[u.Id];
             obj.SetActive(true);
-            obj.transform.position = CellToWorld(u.Position);
+            HealthDisplays[u.Id].SetHealth(u.Health);
+           UnitMove[u.Id].SlideTo(CellToWorld(u.Position));
         }
 
         foreach (var pair in UnitsSpawned)
@@ -294,38 +307,46 @@ public class GridController : MonoBehaviour
         grid.Set(new Vector2Int(4, 3), new Tile { terrain = Terrain.Wall });
         Instantiate(wallPrefab, CellToWorld(new Vector2Int(4, 3)), Quaternion.identity);
 
-        // units
-        var player = PlayerUnit(new Vector2Int(2, 2), PlayerType.Brawler);
-
-        //AddUnit must be called before instantiating anything so that the GridData tile array also recieves the information.
-        units.AddUnit(player);
-        UnitsSpawned[player.Id] = Instantiate(playerPrefab, CellToWorld(player.Position), Quaternion.identity);
-
-        var shooter = PlayerUnit(new Vector2Int(5, 1), PlayerType.Shooter);
-        units.AddUnit(shooter);
-        UnitsSpawned[shooter.Id] = Instantiate(shooterPrefab != null ? shooterPrefab : playerPrefab,
-            CellToWorld(shooter.Position), Quaternion.identity);
-
-        var enemy = EasyUnit(new Vector2Int(2, 3), EnemyType.Thwarter);
-        units.AddUnit(enemy);
-        UnitsSpawned[enemy.Id] = Instantiate(enemyPrefab, CellToWorld(enemy.Position), Quaternion.identity);
-
-        var enemy2 = EasyUnit(new Vector2Int(5,5), EnemyType.Constrainer);
-        units.AddUnit(enemy2);
-        UnitsSpawned[enemy2.Id] = Instantiate(enemyPrefab, CellToWorld(enemy2.Position), Quaternion.identity);
-
-        var enemy3 = EasyUnit(new Vector2Int(0, 2), EnemyType.Broker);
-        units.AddUnit(enemy3);
-        UnitsSpawned[enemy3.Id] = Instantiate(enemyPrefab, CellToWorld(enemy3.Position), Quaternion.identity);
-
-        SpawnStructure(new Vector2Int(6, 2));
-        SpawnStructure(new Vector2Int(1, 6));
-        void SpawnStructure(Vector2Int cell)
+        // Level layout: edit these lists to change who spawns where.
+        var players = new (Vector2Int pos, PlayerType type)[]
         {
-            var s = new Unit(cell, 0, 0, 0, 4, false, EnemyType.None, true);
-            units.AddUnit(s);
-            UnitsSpawned[s.Id] = Instantiate(structureprefab, CellToWorld(cell), Quaternion.identity);
-        }
+            (new Vector2Int(2, 2), PlayerType.Brawler),
+            (new Vector2Int(5, 1), PlayerType.Shooter),
+        };
+        var enemies = new (Vector2Int pos, EnemyType type)[]
+        {
+            (new Vector2Int(2, 3), EnemyType.Thwarter),
+            (new Vector2Int(5, 5), EnemyType.Constrainer),
+            (new Vector2Int(0, 2), EnemyType.Broker),
+        };
+        var structures = new Vector2Int[]
+        {
+            new Vector2Int(6, 2),
+            new Vector2Int(1, 6),
+        };
+
+        foreach (var p in players)
+            Spawn(PlayerUnit(p.pos, p.type), PlayerPrefabFor(p.type));
+
+        foreach (var e in enemies)
+            Spawn(EasyUnit(e.pos, e.type), EnemyPrefabFor(e.type));
+
+        foreach (var cell in structures)
+            Spawn(new Unit(cell, 0, 0, 0, 4, false, EnemyType.None, true), structureprefab);
+    }
+
+    /// <summary>
+    /// Adds one unit to the game data, spawns its prefab, and caches its visual components.
+    /// AddUnit must be called before instantiating so the GridData tile array also receives the unit.
+    /// </summary>
+    void Spawn(Unit unit, GameObject prefab)
+    {
+        units.AddUnit(unit);
+        GameObject obj = Instantiate(prefab, CellToWorld(unit.Position), Quaternion.identity);
+        UnitsSpawned[unit.Id] = obj;
+        UnitMove[unit.Id] = obj.GetComponent<UnitMove>();
+        HealthDisplays[unit.Id] = obj.GetComponentInChildren<HealthDisplay>();
+        HealthDisplays[unit.Id].setup(unit.MaxHealth);
     }
 
     /// <summary>
@@ -497,6 +518,26 @@ public class GridController : MonoBehaviour
         }
     }
 
+    // Picks the prefab for a player type. Falls back to playerPrefab if that type's slot is empty.
+    private GameObject PlayerPrefabFor(PlayerType playerType)
+    {
+        if (playerType == PlayerType.Shooter && shooterPrefab != null) return shooterPrefab;
+        return playerPrefab;
+    }
+
+    // Picks the prefab for an enemy type. Falls back to enemyPrefab if that type's slot is empty.
+    private GameObject EnemyPrefabFor(EnemyType enemyType)
+    {
+        GameObject prefab = null;
+        switch (enemyType)
+        {
+            case EnemyType.Thwarter: prefab = thwarterPrefab; break;
+            case EnemyType.Constrainer: prefab = constrainerPrefab; break;
+            case EnemyType.Broker: prefab = brokerPrefab; break;
+        }
+        return prefab != null ? prefab : enemyPrefab;
+    }
+
     private Unit EasyUnit(Vector2Int position, EnemyType enemyType)
     {
         switch (enemyType)
@@ -507,29 +548,4 @@ public class GridController : MonoBehaviour
             default: return new Unit(position, 3, 1, 1, 2, true, enemyType);
         }
     }
-
-
-/*
-    void OnDrawGizmos()
-    {
-        // grid outlines (visible even before pressing Play)
-        for (int x = 0; x < gridWidth; x++)
-            for (int y = 0; y < gridHeight; y++)
-            {
-                var c = new Vector2Int(x, y);
-                bool blocked = grid != null && grid.IsBlocked(c);
-                Gizmos.color = blocked ? new Color(1f, 0f, 0f, 0.6f) : new Color(1f, 1f, 1f, 0.3f);
-                Gizmos.DrawWireCube(CellToWorld(c) + Vector3.up * 0.02f,
-                                    new Vector3(gridSize, 0.01f, gridSize));
-            }
-
-        // reachable tiles
-        if (reachable == null) return;
-        Gizmos.color = new Color(0f, 0.6f, 1f, 0.5f);
-        foreach (var pair in reachable)
-            Gizmos.DrawCube(CellToWorld(pair.Key) + Vector3.up * 0.05f,
-                            new Vector3(gridSize * 0.9f, 0.05f, gridSize * 0.9f));
-    }
-*/
-
 }
