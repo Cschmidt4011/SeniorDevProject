@@ -5,11 +5,15 @@ public class UnitMove : MonoBehaviour
 {
     [SerializeField] private float slideDuration = 0.25f;
     private Coroutine slideRoutine;
+
+    [SerializeField] private AudioSource audioSource; 
+    [SerializeField] private AudioClip resetClip;
     public void SlideTo(Vector3 target)
     {
         if (transform.position == target) return;
         if (slideRoutine != null) StopCoroutine(slideRoutine);
         slideRoutine = StartCoroutine(Slide(target));
+        audioSource.PlayOneShot(resetClip);
     }
 
     public void SnapTo(Vector3 target)

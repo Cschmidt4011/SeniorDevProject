@@ -61,11 +61,9 @@ public class GridController : MonoBehaviour
 
     private Unit selectedUnit;
     public GameObject Highlights;
-    GameObject[,] highlightObjects;
+    GameObject[,] highlightObjects, AttackInd;
     public Transform highlightRoot;
-    private Dictionary<int, GameObject> UnitsSpawned = new Dictionary<int, GameObject>();
-    private Dictionary<int, UnitMove> UnitMove = new Dictionary<int, UnitMove>();
-    private Dictionary<int, HealthDisplay> HealthDisplays = new Dictionary<int, HealthDisplay>();
+    private Dictionary<int, UnitView> UnitViews = new Dictionary<int, UnitView>();
     private Dictionary<Vector2Int, int> reachable = new Dictionary<Vector2Int, int>();
     private HashSet<Vector2Int> threatened = new HashSet<Vector2Int>();
     private Vector2Int hoveredTile;
@@ -177,7 +175,7 @@ public class GridController : MonoBehaviour
                 if(!units.GetUnit(selectedUnit.Id).MoveComplete && units.MoveUnit(selectedUnit.Id, hoveredTile))
                 {
                     Debug.Log("Moved");
-                    UnitMove[selectedUnit.Id].SlideTo(CellToWorld(hoveredTile));
+                    UnitViews[selectedUnit.Id].SlideTo(CellToWorld(hoveredTile));
 
                 }
                 if(occupant == 0)
@@ -220,11 +218,8 @@ public class GridController : MonoBehaviour
 
         foreach(Unit u in units.GetAll)
         {
-            var obj = UnitsSpawned[u.Id];
-            //When units Die, we will deactivate them since we may have to recall their data...
-            obj.SetActive(true);
-            UnitMove[u.Id].SnapTo(CellToWorld(u.Position));
-            HealthDisplays[u.Id].SetHealth(u.Health);
+            UnitViews[u.Id].gameObject.SetActive(true);
+            UnitViews[u.Id].ResetTo(u, CellToWorld(u.Position));
         }
         Debug.Log("Reseting");
         SnapShotTaken = false;
@@ -278,24 +273,22 @@ public class GridController : MonoBehaviour
     private void UpdateVisuals()
     {
         var alive = new HashSet<int>();
+        bool anyHurt = false;
 
         foreach(Unit u in units.GetAll)
         {
             if(u.IsDead) continue;
             alive.Add(u.Id);
-            var obj = UnitsSpawned[u.Id];
-            obj.SetActive(true);
-            HealthDisplays[u.Id].SetHealth(u.Health);
-           UnitMove[u.Id].SlideTo(CellToWorld(u.Position));
+            UnitViews[u.Id].gameObject.SetActive(true);
+            anyHurt |= UnitViews[u.Id].Show(u, CellToWorld(u.Position));
         }
 
-        foreach (var pair in UnitsSpawned)
+        foreach (var pair in UnitViews)
         {
-            if(!alive.Contains(pair.Key))
-            {
-                pair.Value.SetActive(false);
-            }
+            if (!alive.Contains(pair.Key)) pair.Value.gameObject.SetActive(false);
         }
+        if (anyHurt) audioSource.PlayOneShot(damageClip);
+
     }
 
     /// <summary>
@@ -335,18 +328,12 @@ public class GridController : MonoBehaviour
             Spawn(new Unit(cell, 0, 0, 0, 4, false, EnemyType.None, true), structureprefab);
     }
 
-    /// <summary>
-    /// Adds one unit to the game data, spawns its prefab, and caches its visual components.
-    /// AddUnit must be called before instantiating so the GridData tile array also receives the unit.
-    /// </summary>
     void Spawn(Unit unit, GameObject prefab)
     {
         units.AddUnit(unit);
         GameObject obj = Instantiate(prefab, CellToWorld(unit.Position), Quaternion.identity);
-        UnitsSpawned[unit.Id] = obj;
-        UnitMove[unit.Id] = obj.GetComponent<UnitMove>();
-        HealthDisplays[unit.Id] = obj.GetComponentInChildren<HealthDisplay>();
-        HealthDisplays[unit.Id].setup(unit.MaxHealth);
+        UnitViews[unit.Id] = obj.GetComponent<UnitView>();
+        UnitViews[unit.Id].Setup(unit);
     }
 
     /// <summary>
@@ -355,6 +342,7 @@ public class GridController : MonoBehaviour
     void HighlightFoundations()
     {
         highlightObjects = new GameObject[gridWidth, gridHeight];
+        AttackInd = new GameObject[gridWidth, gridHeight];
         highlightRoot = new GameObject("HighlightRoot").transform;
 
         for(int x = 0; x < gridWidth; x++)
@@ -365,8 +353,10 @@ public class GridController : MonoBehaviour
                 CellToWorld(new Vector2Int(x, y)) + Vector3.up * 0.02f, 
                     Quaternion.identity, 
                     highlightRoot);
+                AttackInd[x,y] = highlightObjects[x,y].transform.Find("Canvas").gameObject;
 
                 highlightObjects[x,y].SetActive(false);
+                AttackInd[x,y].SetActive(false);
             }
         }
         
@@ -440,6 +430,7 @@ public class GridController : MonoBehaviour
             {
                 var cell = new Vector2Int(x, y);
                 var obj = highlightObjects[x, y];
+                var attackIcon = AttackInd[x,y];
 
                 bool reach = reachable.TryGetValue(cell, out int steps);
                 bool threat = threatened.Contains(cell);
@@ -448,6 +439,7 @@ public class GridController : MonoBehaviour
                 if (!reach && !threat && !attack)
                 {
                     obj.SetActive(false);
+                    attackIcon.SetActive(false);
                     continue;
                 }
 
@@ -455,9 +447,15 @@ public class GridController : MonoBehaviour
                 if (attack)
                     mat = enemyColor;
                 else if (reach && threat)
+                {
                     mat = moveThreatColor;
+                    attackIcon.SetActive(true);
+                }
                 else if (threat)
+                {
                     mat = threatColor;
+                    attackIcon.SetActive(true);
+                }
                 else
                     mat = moveColor;
 
@@ -548,4 +546,5 @@ public class GridController : MonoBehaviour
             default: return new Unit(position, 3, 1, 1, 2, true, enemyType);
         }
     }
+
 }
