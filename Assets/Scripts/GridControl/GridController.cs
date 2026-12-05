@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using System;
+using Unity.VisualScripting;
 
 public class GridController : MonoBehaviour 
 {
@@ -21,18 +22,26 @@ public class GridController : MonoBehaviour
     public bool GameOver => objective.currenState != ObjectiveController.GameState.Ongoing;
 
 
-
+    [Header("Ongoing Display")]
     [SerializeField] private TMP_Text TurnDisplay;
+    [SerializeField] private TMP_Text ObjectiveDisplay;
+    [SerializeField] private ObjectiveController.ObjectiveType objectiveType = ObjectiveController.ObjectiveType.protect;
+    [SerializeField] private int turnGoal = 5;
+    [SerializeField] private int structureHealth = 4; // King HP for this level
 
     // End-of-game screens. Win/Lose start hidden; Ongoing is the in-game UI that gets hidden when the game ends.
+    [Header("Win/Lose State")]
     [SerializeField] private GameObject winObject;
     [SerializeField] private GameObject loseObject;
     [SerializeField] private GameObject ongoingObject;
+
+    [Header("Audio Setup")]
 
     [SerializeField] private AudioSource audioSource; 
     [SerializeField] private AudioClip resetClip;
     [SerializeField] private AudioClip hitClip;
     [SerializeField] private AudioClip damageClip;
+    [SerializeField] private AudioClip selectClip;   // same click as the menu buttons
 
 
     public float gridSize = 1f;
@@ -43,7 +52,16 @@ public class GridController : MonoBehaviour
     [SerializeField] private float enemyStepDelay = 0.5f;
     private bool enemyTurnRunning;
 
+    [System.Serializable] public struct PlayerSpawn { public Vector2Int pos; public PlayerType type; }
+    [System.Serializable] public struct EnemySpawn  { public Vector2Int pos; public EnemyType type; }
 
+    [Header("Level Setup")]
+    [SerializeField] PlayerSpawn[] players;
+    [SerializeField] EnemySpawn[] enemies;
+    [SerializeField] Vector2Int[] structures;
+    [SerializeField] Vector2Int[] walls;
+
+    [Header("Prefabs and Such")]
     public GameObject groundPrefab;
     public GameObject wallPrefab;
     public GameObject playerPrefab;
@@ -53,6 +71,8 @@ public class GridController : MonoBehaviour
     public GameObject constrainerPrefab;
     public GameObject brokerPrefab;
     public GameObject structureprefab;
+
+    [Header("Highlight Materials")]
 
     public Material moveColor;
     public Material enemyColor;
@@ -74,8 +94,8 @@ public class GridController : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        // Test objective
-        objective = new ObjectiveController(5);
+        objective = new ObjectiveController(turnGoal, structures.Length, objectiveType);
+        if (ObjectiveDisplay != null) ObjectiveDisplay.text = objective.Description;
 
         grid = new GridData(gridWidth, gridHeight);
         floodFill = new FloodFill(grid);
@@ -97,9 +117,10 @@ public class GridController : MonoBehaviour
     void Update()
     {
 
-        TurnDisplay.text = "Turn: " + turnController.TurnNumber;
+        TurnDisplay.text = "Turn:" + Mathf.Min(turnController.TurnNumber, objective.Goal) + "/" + objective.Goal;
         CheckPosition();
-        
+
+        if (PauseMenu.IsPaused) return;   // no board clicks while the pause menu is up
         if(!turnController.IsPlayerTurn) return;
         if (GameOver) return;
         if(!SnapShotTaken)
@@ -112,7 +133,6 @@ public class GridController : MonoBehaviour
         if (hasValidHover && Mouse.current.leftButton.wasPressedThisFrame
             && !EventSystem.current.IsPointerOverGameObject())
         {
-            Debug.Log($"clicked {hoveredTile}, selected at {(selectedUnit != null ? selectedUnit.Position.ToString() : "none")}, reachable {reachable.Count}");
             int occupant = grid.Get(hoveredTile).occupantID;
             Debug.Log(occupant);
            
@@ -151,9 +171,18 @@ public class GridController : MonoBehaviour
                         {
                             if (u.IsDead) units.RemoveUnit(u.Id);
                         }
-                        
+
 
                         UpdateVisuals();
+
+                        // Killing the last enemy wins right away, no need to wait for the enemy turn.
+                        objective.SurviveCheck(turnController, units);
+                        if (GameOver)
+                        {
+                            Deselect();   // clears the selection and refreshes highlights
+                            ShowGameState();
+                            return;
+                        }
 
                     }
 
@@ -191,6 +220,7 @@ public class GridController : MonoBehaviour
                 Debug.Log("Building");
                 selectedUnit = units.GetUnit(occupant);
                 reachable = floodFill.GetReachable(selectedUnit.Position, selectedUnit.MoveRange);
+                if (selectClip != null) audioSource.PlayOneShot(selectClip);
                 RefreshHighlights();
                 return;
             }
@@ -296,27 +326,11 @@ public class GridController : MonoBehaviour
     /// </summary>
     void BuildLevel()
     {
-        // terrain
-        grid.Set(new Vector2Int(4, 3), new Tile { terrain = Terrain.Wall });
-        Instantiate(wallPrefab, CellToWorld(new Vector2Int(4, 3)), Quaternion.identity);
-
-        // Level layout: edit these lists to change who spawns where.
-        var players = new (Vector2Int pos, PlayerType type)[]
+        foreach (var w in walls)
         {
-            (new Vector2Int(2, 2), PlayerType.Brawler),
-            (new Vector2Int(5, 1), PlayerType.Shooter),
-        };
-        var enemies = new (Vector2Int pos, EnemyType type)[]
-        {
-            (new Vector2Int(2, 3), EnemyType.Thwarter),
-            (new Vector2Int(5, 5), EnemyType.Constrainer),
-            (new Vector2Int(0, 2), EnemyType.Broker),
-        };
-        var structures = new Vector2Int[]
-        {
-            new Vector2Int(6, 2),
-            new Vector2Int(1, 6),
-        };
+            grid.Set(w, new Tile { terrain = Terrain.Wall });
+            Instantiate(wallPrefab, CellToWorld(w), Quaternion.identity);
+        }
 
         foreach (var p in players)
             Spawn(PlayerUnit(p.pos, p.type), PlayerPrefabFor(p.type));
@@ -325,7 +339,7 @@ public class GridController : MonoBehaviour
             Spawn(EasyUnit(e.pos, e.type), EnemyPrefabFor(e.type));
 
         foreach (var cell in structures)
-            Spawn(new Unit(cell, 0, 0, 0, 4, false, EnemyType.None, true), structureprefab);
+            Spawn(new Unit(cell, 0, 0, 0, structureHealth, false, EnemyType.None, true), structureprefab);
     }
 
     void Spawn(Unit unit, GameObject prefab)
@@ -436,10 +450,11 @@ public class GridController : MonoBehaviour
                 bool threat = threatened.Contains(cell);
                 bool attack = IsAttackable(cell);
 
+                attackIcon.SetActive(threat);
+
                 if (!reach && !threat && !attack)
                 {
                     obj.SetActive(false);
-                    attackIcon.SetActive(false);
                     continue;
                 }
 
@@ -449,12 +464,10 @@ public class GridController : MonoBehaviour
                 else if (reach && threat)
                 {
                     mat = moveThreatColor;
-                    attackIcon.SetActive(true);
                 }
                 else if (threat)
                 {
                     mat = threatColor;
-                    attackIcon.SetActive(true);
                 }
                 else
                     mat = moveColor;

@@ -14,8 +14,9 @@ public class Constrainer : IEnemyBehavior
     /// </summary>
     public EnemyPlan PlanTurn(Unit self, GridData grid, FloodFill floodFill, UnitDictionary units)
     {
-        ///Subject to Change, Will add a New Function to Helpers when it feels necessary...
-        Unit target = EnemyHelpers.FindNearestPlayer(self, units);
+        // Kings first; only goes after players once no structure is left.
+        Unit target = EnemyHelpers.FindNearestStructure(self, units)
+                   ?? EnemyHelpers.FindNearestPlayer(self, units);
         if (target == null) return null;
 
         var tiles = new List<Vector2Int>();
@@ -66,7 +67,8 @@ public class Constrainer : IEnemyBehavior
 
         // No tiles planned
         if (!units.TryGetUnit(plan.TargetID, out Unit target))
-            target = EnemyHelpers.FindNearestPlayer(self, units);
+            target = EnemyHelpers.FindNearestStructure(self, units)
+                  ?? EnemyHelpers.FindNearestPlayer(self, units);
         if (target == null) return;
 
         EnemyHelpers.MoveToward(self, target.Position, grid, floodFill, units);

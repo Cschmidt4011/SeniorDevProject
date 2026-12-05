@@ -34,6 +34,26 @@ public static class EnemyHelpers
     }
 
     /// <summary>
+    /// Returns the closest living structure to self, or null if there are none.
+    /// </summary>
+    public static Unit FindNearestStructure(Unit self, UnitDictionary units)
+    {
+        Unit nearest = null;
+        int nearestDist = int.MaxValue;
+        foreach (Unit u in units.GetAll)
+        {
+            if (!u.IsStructure || u.IsDead) continue;
+            int dist = Distance(self.Position, u.Position);
+            if (dist < nearestDist)
+            {
+                nearestDist = dist;
+                nearest = u;
+            }
+        }
+        return nearest;
+    }
+
+    /// <summary>
     /// Moves self to the reachable tile closest to targetCell. Stays put if no tile is closer than where it already is.
     /// Returns true if the unit moved.
     /// </summary>
