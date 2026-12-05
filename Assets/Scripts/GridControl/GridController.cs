@@ -42,6 +42,9 @@ public class GridController : MonoBehaviour
     [SerializeField] private AudioClip hitClip;
     [SerializeField] private AudioClip damageClip;
     [SerializeField] private AudioClip selectClip;   // same click as the menu buttons
+    [SerializeField] private AudioClip gameOverClip;
+    [SerializeField] private AudioClip deathClip; 
+    private ObjectiveController.GameState lastShownState = ObjectiveController.GameState.Ongoing;
 
 
     public float gridSize = 1f;
@@ -248,7 +251,7 @@ public class GridController : MonoBehaviour
 
         foreach(Unit u in units.GetAll)
         {
-            UnitViews[u.Id].gameObject.SetActive(true);
+            UnitViews[u.Id].Revive();
             UnitViews[u.Id].ResetTo(u, CellToWorld(u.Position));
         }
         Debug.Log("Reseting");
@@ -298,6 +301,11 @@ public class GridController : MonoBehaviour
         if (winObject != null) winObject.SetActive(state == ObjectiveController.GameState.Won);
         if (loseObject != null) loseObject.SetActive(state == ObjectiveController.GameState.Lost);
         if (ongoingObject != null) ongoingObject.SetActive(state == ObjectiveController.GameState.Ongoing);
+
+        // Only play on the change into Won/Lost, so repeat calls don't replay it.
+        if (state != lastShownState && state != ObjectiveController.GameState.Ongoing && gameOverClip != null)
+            audioSource.PlayOneShot(gameOverClip);
+        lastShownState = state;
     }
 
     private void UpdateVisuals()
@@ -309,15 +317,17 @@ public class GridController : MonoBehaviour
         {
             if(u.IsDead) continue;
             alive.Add(u.Id);
-            UnitViews[u.Id].gameObject.SetActive(true);
+            UnitViews[u.Id].Revive();
             anyHurt |= UnitViews[u.Id].Show(u, CellToWorld(u.Position));
         }
 
+        bool anyDied = false;
         foreach (var pair in UnitViews)
         {
-            if (!alive.Contains(pair.Key)) pair.Value.gameObject.SetActive(false);
+            if (!alive.Contains(pair.Key)) anyDied |= pair.Value.Die();
         }
         if (anyHurt) audioSource.PlayOneShot(damageClip);
+        if (anyDied && deathClip != null) audioSource.PlayOneShot(deathClip);
 
     }
 

@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -11,13 +12,55 @@ public class UnitView : MonoBehaviour
     private HitFlash flash;
     private int lastHealth;
 
+    [SerializeField] private float deathDuration = 0.3f;
+    private Vector3 baseScale;
+    private Coroutine deathRoutine;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Awake()
     {
         mover = GetComponent<UnitMove>();
         health = GetComponentInChildren<HealthDisplay>();
         flash = GetComponent<HitFlash>();
-        
+        baseScale = transform.localScale;
+    }
+
+    /// <summary>
+    /// Shrinks the unit down to nothing, then turns it off. Safe to call every UpdateVisuals.
+    /// Returns true only on the call that starts the shrink (used to play the death sound once).
+    /// </summary>
+    public bool Die()
+    {
+        if (!gameObject.activeSelf || deathRoutine != null) return false;
+        flash.Flash();
+        deathRoutine = StartCoroutine(Shrink());
+        return true;
+    }
+
+    /// <summary>
+    /// Brings the unit back at full size (used when a Reset undoes a death, or cancels a shrink in progress).
+    /// </summary>
+    public void Revive()
+    {
+        if (deathRoutine != null) StopCoroutine(deathRoutine);
+        deathRoutine = null;
+        transform.localScale = baseScale;
+        gameObject.SetActive(true);
+    }
+
+    private IEnumerator Shrink()
+    {
+        float t = 0f;
+        while (t < 1f)
+        {
+            t += Time.deltaTime / deathDuration;
+            transform.localScale = Vector3.Lerp(baseScale, Vector3.zero, Mathf.SmoothStep(0f, 1f, t));
+            yield return null;
+        }
+
+        transform.localScale = baseScale;
+        deathRoutine = null;
+        gameObject.SetActive(false);
     }
 
     public void Setup(Unit u)

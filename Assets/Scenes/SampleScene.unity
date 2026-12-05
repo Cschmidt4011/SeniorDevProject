@@ -635,7 +635,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -704, y: 114}
+  m_AnchoredPosition: {x: -650, y: 94}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &177705985
@@ -659,8 +659,8 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0, g: 0, b: 0, a: 0}
-    m_HighlightedColor: {r: 1, g: 0.827451, b: 0.69411767, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 0}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
     m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0}
     m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 0}
     m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
@@ -3404,7 +3404,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -704, y: -6.572006}
+  m_AnchoredPosition: {x: -650, y: 0}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1402181200
@@ -3428,8 +3428,8 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0, g: 0, b: 0, a: 0}
-    m_HighlightedColor: {r: 1, g: 0.8283135, b: 0.6933962, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 0}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
     m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0}
     m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 0}
     m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
@@ -3685,8 +3685,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1900000001}
   - component: {fileID: 1523237541}
+  - component: {fileID: 1900000001}
   - component: {fileID: 1523237540}
   - component: {fileID: 1523237539}
   - component: {fileID: 1523237538}
@@ -3799,6 +3799,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f352312c17b874f4ebb4dbe3d2fba759, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SceneLoader
+  clickDelay: 0.15
 --- !u!1 &1618018697
 GameObject:
   m_ObjectHideFlags: 0
@@ -3843,6 +3844,8 @@ MonoBehaviour:
   hitClip: {fileID: 0}
   damageClip: {fileID: 8300000, guid: 89f2303cda28aae4e8ee943a45b6d69f, type: 3}
   selectClip: {fileID: 8300000, guid: ba49d708148cabd43ae6fa5e8b388687, type: 3}
+  gameOverClip: {fileID: 8300000, guid: 5d6ded3a3cfbede498fd27535be42eab, type: 3}
+  deathClip: {fileID: 8300000, guid: 7e7224a996fd49445ac51fb59014e4c3, type: 3}
   gridSize: 1
   gridWidth: 8
   gridHeight: 8
@@ -3853,9 +3856,10 @@ MonoBehaviour:
   players: []
   enemies: []
   structures: []
-  walls: []
+  walls:
+  - {x: 2, y: 2}
   groundPrefab: {fileID: 1123584390390739538, guid: a9ce6dda9bd5bd74c9022e27ef5da029, type: 3}
-  wallPrefab: {fileID: 1905811630157859894, guid: ac184a0d88ee2994d967a38ef51be98c, type: 3}
+  wallPrefab: {fileID: 4769957108710904363, guid: 53ea21a02fc356940ac24364f82881c6, type: 3}
   playerPrefab: {fileID: 1506794826084592736, guid: 55674028bb1f5e74d8f9642e0d185ebf, type: 3}
   shooterPrefab: {fileID: 904267847633454735, guid: cd6a933b7234f8a4f9b1a2eb68df0e8e, type: 3}
   enemyPrefab: {fileID: 1506794826084592736, guid: d1fa241bb98926e49864b9bfcd8bb4a2, type: 3}
@@ -3981,6 +3985,20 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &1900000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1523237537}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d805304f1608446aa0a7926e6840ec71, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIClickSounds
+  source: {fileID: 1618018700}
+  clip: {fileID: 8300000, guid: ba49d708148cabd43ae6fa5e8b388687, type: 3}
 --- !u!1 &1930907890
 GameObject:
   m_ObjectHideFlags: 0
@@ -4664,17 +4682,3 @@ SceneRoots:
   - {fileID: 374801997}
   - {fileID: 1930907893}
   - {fileID: 123631501}
---- !u!114 &1900000001
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1523237537}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d805304f1608446aa0a7926e6840ec71, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UIClickSounds
-  source: {fileID: 1618018700}
-  clip: {fileID: 8300000, guid: ba49d708148cabd43ae6fa5e8b388687, type: 3}
